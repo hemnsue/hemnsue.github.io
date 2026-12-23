@@ -1,0 +1,108 @@
+---
+// Small animated preview for a showcase card. Pure SVG + CSS animation (respects reduced motion).
+const { kind } = Astro.props;
+---
+<div class="thumb" aria-hidden="true">
+{kind === 'perception' && (
+  <svg viewBox="0 0 300 96" preserveAspectRatio="xMidYMid slice">
+    <defs><clipPath id="pc-scan"><rect class="scanclip" x="0" y="0" width="0" height="96" /></clipPath></defs>
+    {/* raw camera-ish grey cells */}
+    {Array.from({ length: 12 * 4 }).map((_, i) => <rect x={(i % 12) * 25 + 1} y={Math.floor(i / 12) * 24 + 1} width="23" height="22" rx="2" fill="var(--line)" />)}
+    {/* segmented overlay revealed by the scan */}
+    <g clip-path="url(#pc-scan)">
+      {Array.from({ length: 12 * 4 }).map((_, i) => {
+        const c = i % 12, r = Math.floor(i / 12);
+        const road = c > 2 && c < 9 && r > 0;
+        const obstacle = (c === 9 && r === 2) || (c === 10 && r === 2) || (c === 2 && r === 3);
+        const fill = obstacle ? 'var(--warn)' : road ? 'var(--accent)' : 'var(--accent2)';
+        const op = obstacle ? 0.9 : road ? 0.55 : 0.3;
+        return <rect x={c * 25 + 1} y={r * 24 + 1} width="23" height="22" rx="2" fill={fill} opacity={op} />;
+      })}
+      <rect x="226" y="40" width="50" height="34" rx="3" fill="none" stroke="var(--warn)" stroke-width="2" />
+    </g>
+    <rect class="scanline" x="0" y="0" width="2" height="96" fill="var(--accent)" />
+  </svg>
+)}
+{kind === 'recovery' && (
+  <svg viewBox="0 0 300 96">
+    {['cam', 'imu', 'vio', 'loc'].map((n, i) => (
+      <g>
+        <circle cx={40 + i * 46} cy="34" r="12" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5" />
+        <circle cx={40 + i * 46} cy="34" r="6" class={i === 0 ? 'node-fault' : 'node-ok'} />
+        <text x={40 + i * 46} y="62" text-anchor="middle" style="fill:var(--muted);font:10px monospace">{n}</text>
+      </g>
+    ))}
+    <text x="40" y="14" text-anchor="middle" class="fault-label" style="font:9px monospace">fault</text>
+    <line x1="20" x2="280" y1="82" y2="82" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 4" />
+    <g class="rv-car"><rect x="-9" y="-6" width="18" height="12" rx="3" fill="var(--accent)" /><rect x="2" y="-4" width="3" height="8" fill="var(--bg)" /></g>
+    
+  </svg>
+)}
+{kind === 'localization' && (
+  <svg viewBox="0 0 300 96">
+    <rect x="128" y="0" width="56" height="96" fill="var(--line)" opacity="0.5" />
+    <text x="156" y="12" text-anchor="middle" style="fill:var(--muted);font:9px monospace">no GPS</text>
+    {[[14,62],[30,52],[44,63],[58,47],[72,58],[88,44],[102,55],[116,41],[196,36],[210,47],[226,30],[240,41],[256,26],[270,36],[286,22]].map(([px, py], i) => (
+      <circle cx={px} cy={py} r="2.5" fill="var(--accent2)" class="gpsdot" style={`animation-delay:${i * 0.18}s`} />
+    ))}
+    <path class="fused" d="M8,62 C60,54 100,48 150,42 S250,30 294,24" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
+  </svg>
+)}
+{kind === 'navigation' && (
+  <svg viewBox="0 0 300 96">
+    <path d="M100,86 A50,50 0 0 1 200,86" fill="none" stroke="var(--line)" stroke-width="8" stroke-linecap="round" />
+    <path d="M100,86 A50,50 0 0 1 200,86" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" class="gauge" pathLength="100" />
+    <g class="needle"><line x1="150" y1="86" x2="150" y2="46" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" /><circle cx="150" cy="86" r="4" fill="var(--ink)" /></g>
+    <text x="96" y="94" text-anchor="end" style="fill:var(--muted);font:10px monospace">3.2</text>
+    <text x="150" y="28" text-anchor="middle" style="fill:var(--muted);font:10px monospace">5.4</text>
+    <text x="204" y="94" style="fill:var(--muted);font:10px monospace">7 km/h</text>
+  </svg>
+)}
+{kind === 'route-following' && (
+  <svg viewBox="0 0 300 96" style="filter:blur(0.6px);opacity:.8">
+    <path d="M-10,80 C80,80 120,20 310,24" fill="none" stroke="var(--line)" stroke-width="26" />
+    <path d="M-10,80 C80,80 120,20 310,24" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="8 8" />
+    <g class="rf-car"><rect x="-9" y="-6" width="18" height="12" rx="3" fill="var(--accent)" /></g>
+    <text x="292" y="88" text-anchor="end" style="fill:var(--warn);font:10px monospace">coming soon</text>
+  </svg>
+)}
+{kind === 'production' && (
+  <svg viewBox="0 0 300 96">
+    <text x="78" y="88" text-anchor="middle" style="fill:var(--muted);font:10px monospace">India · 5</text>
+    <text x="226" y="88" text-anchor="middle" style="fill:var(--muted);font:10px monospace">UAE · 2</text>
+    {[[50,36],[72,22],[96,44],[64,58],[106,26]].map(([px, py], i) => (
+      <g><circle cx={px} cy={py} r="9" fill="var(--accent)" opacity="0.15" class="ping" style={`animation-delay:${i * 0.5}s`} /><circle cx={px} cy={py} r="4" fill="var(--accent)" /></g>
+    ))}
+    {[[214,34],[238,48]].map(([px, py], i) => (
+      <g><circle cx={px} cy={py} r="9" fill="var(--accent2)" opacity="0.15" class="ping" style={`animation-delay:${0.8 + i * 0.6}s`} /><circle cx={px} cy={py} r="4" fill="var(--accent2)" /></g>
+    ))}
+    <path d="M118,40 C150,10 180,10 206,32" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 5" />
+  </svg>
+)}
+</div>
+<style is:global>
+  .thumb .scanclip { animation: scanw 4s linear infinite; }
+  .thumb .scanline { animation: scanx 4s linear infinite; }
+  @keyframes scanw { 0% { width:0 } 70% { width:300px } 100% { width:300px } }
+  @keyframes scanx { 0% { transform:translateX(0) } 70% { transform:translateX(300px) } 100% { transform:translateX(300px) } }
+  .thumb .node-ok { fill:var(--accent); }
+  .thumb .node-fault { animation: fault 6s infinite; }
+  @keyframes fault { 0%,20% { fill:var(--accent) } 25%,55% { fill:var(--warn) } 60%,100% { fill:var(--accent) } }
+  .thumb .fault-label { fill:var(--warn); opacity:0; animation: flab 6s infinite; }
+  @keyframes flab { 0%,22% { opacity:0 } 27%,55% { opacity:1 } 60%,100% { opacity:0 } }
+  .thumb .rv-car { animation: rvcar 6s infinite; }
+  @keyframes rvcar { 0% { transform:translate(20px,82px) } 25%,58% { transform:translate(110px,82px) } 100% { transform:translate(280px,82px) } }
+  .thumb .gpsdot { animation: dot 4.5s infinite; opacity:0; }
+  @keyframes dot { 0% { opacity:0 } 10%,80% { opacity:.9 } 100% { opacity:0 } }
+  .thumb .fused { stroke-dasharray:320; stroke-dashoffset:320; animation: draw 4.5s ease-in-out infinite; }
+  @keyframes draw { 0% { stroke-dashoffset:320 } 60%,100% { stroke-dashoffset:0 } }
+  .thumb .needle { transform-origin:150px 86px; animation: needle 6s ease-in-out infinite; }
+  @keyframes needle { 0%,20% { transform:rotate(-62deg) } 33%,53% { transform:rotate(0deg) } 66%,86% { transform:rotate(62deg) } 100% { transform:rotate(-62deg) } }
+  .thumb .gauge { stroke-dasharray:100; animation: gauge 6s ease-in-out infinite; }
+  @keyframes gauge { 0%,20% { stroke-dashoffset:84 } 33%,53% { stroke-dashoffset:50 } 66%,86% { stroke-dashoffset:16 } 100% { stroke-dashoffset:84 } }
+  .thumb .rf-car { offset-path: path("M-10,80 C80,80 120,20 310,24"); animation: rf 5s linear infinite; }
+  @keyframes rf { from { offset-distance:0% } to { offset-distance:100% } }
+  .thumb .ping { transform-box:fill-box; transform-origin:center; animation: ping 2.4s ease-out infinite; }
+  @keyframes ping { 0% { transform:scale(.6); opacity:.5 } 100% { transform:scale(2.2); opacity:0 } }
+  @media (prefers-reduced-motion: reduce) { .thumb * { animation:none !important; } .thumb .scanclip { width:300px; } .thumb .fused { stroke-dashoffset:0; } }
+</style>

@@ -1,0 +1,40 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+---
+<Detail section="projects" slug="xlr8-drone" facts={["vice captain","controls lead","SSD MobileNet v2"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 230" role="img" aria-label="Drone descends onto a helipad; the onboard detector boxes the helipad and the drone lands within 10 cm">
+    <g class="dg dr">
+      <ellipse cx="380" cy="196" rx="120" ry="18" fill="var(--line)" />
+      <circle cx="380" cy="196" r="34" fill="none" stroke="var(--accent)" stroke-width="2" transform="scale(1,0.18) translate(0,893)" />
+      <text x="380" y="201" text-anchor="middle" style="font:700 14px monospace;fill:var(--accent)">H</text>
+      <rect class="det" x="330" y="180" width="100" height="32" rx="3" fill="none" stroke="var(--warn)" stroke-width="2" />
+      <text class="det s" x="436" y="184">helipad 0.98</text>
+      <g class="drone">
+        <line x1="380" y1="150" x2="380" y2="182" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 4" opacity=".6" />
+        <rect x="350" y="132" width="60" height="16" rx="5" fill="var(--panel)" stroke="var(--accent)" stroke-width="2" />
+        <line x1="330" y1="130" x2="430" y2="130" stroke="var(--muted)" stroke-width="2" />
+        <ellipse class="prop" cx="330" cy="126" rx="18" ry="3" fill="var(--muted)" />
+        <ellipse class="prop" cx="430" cy="126" rx="18" ry="3" fill="var(--muted)" />
+      </g>
+      <text class="s" x="560" y="120">sensor-fusion</text><text class="s" x="560" y="136">localization +</text><text class="s" x="560" y="152">vision landing</text>
+      <text class="s" x="200" y="120" text-anchor="end">target: 10 cm</text>
+    </g>
+  </svg>
+  <div class="cap">Precision landing: the drone detects the helipad with an onboard model and fuses it with its localization to touch down within about 10 cm.</div>
+</figure>
+
+<div class="stats mono">
+  <div class="stat"><b>AIR 13</b><small>SAE India Autonomous Drone Development Challenge</small></div>
+  <div class="stat"><b>98%</b><small>helipad detection accuracy, SSD MobileNet v2</small></div>
+  <div class="stat"><b>10 cm</b><small>landing accuracy in flight</small></div>
+</div>
+
+<h2>What I did</h2>
+<ul>
+<li>Led the end-to-end development of the autonomous drone as vice captain and controls lead.</li>
+<li>Collected a helipad dataset, trained the detector and deployed it on the drone.</li>
+<li>Improved landing reliability with sensor-fusion localization and control logic.</li>
+</ul>
+</Detail>

@@ -1,0 +1,67 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+const states = [
+  { id: 'ready', x: 150, y: 60, label: 'ready' },
+  { id: 'running', x: 330, y: 60, label: 'running' },
+  { id: 'paused', x: 510, y: 60, label: 'paused' },
+  { id: 'recovery', x: 330, y: 160, label: 'recovery' },
+  { id: 'teleop', x: 150, y: 160, label: 'teleop' },
+  { id: 'estop', x: 510, y: 160, label: 'e-stop' },
+];
+const profiles = [
+  { name: 'slow', kmh: 3.2 },
+  { name: 'medium', kmh: 5.4, note: 'in use at sites' },
+  { name: 'high', kmh: 7, note: 'locked for now', locked: true },
+];
+const PW = 640, PL = 90, PR = 150, pmax = 8;
+const px = (v) => PL + (v / pmax) * (PW - PL - PR);
+---
+<Detail section="work" slug="navigation" facts={["Nav2","DWB","MPPI","behavior trees","state machine"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 660 210" role="img" aria-label="Mission state machine: ready, running, paused, recovery, teleop and e-stop states, with a token moving between ready, running and paused">
+    <g class="dg sm">
+      <path class="flow" d="M200,60 H280" /><path class="flow" d="M380,60 H460" /><path class="flow" d="M460,72 C420,100 400,100 380,72" />
+      <path d="M330,84 V136" stroke="var(--line)" stroke-width="1.5" fill="none" /><path d="M200,160 H280" stroke="var(--line)" stroke-width="1.5" fill="none" />
+      <path d="M380,160 H460" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 4" fill="none" opacity=".7" />
+      {states.map((s) => (
+        <g>
+          <rect class="st" x={s.x - 50} y={s.y - 22} width="100" height="44" rx="22" style={s.id === 'estop' ? 'stroke:var(--warn)' : ''} />
+          <text x={s.x} y={s.y + 4} text-anchor="middle">{s.label}</text>
+        </g>
+      ))}
+      <g class="tok"><circle r="7" cx="0" cy="-30" fill="var(--accent)" /></g>
+      <text class="s" x="560" y="200" text-anchor="end">e-stop is reachable from every state · 100 ms</text>
+    </g>
+  </svg>
+  <div class="cap">The mission state machine makes the vehicle's behavior predictable: every mode, transition and recovery path is explicit. It drives Nav2's lifecycle and talks to the operator app and cloud.</div>
+</figure>
+
+<figure class="chart">
+  <h4>Speed profiles</h4>
+  <div class="sub">Three runtime-switchable profiles for a 4-ton payload (km/h). Sites run on medium while operators build confidence.</div>
+  <svg viewBox={`0 0 ${PW} 120`} role="img" aria-label="Speed profiles: slow 3.2, medium 5.4, high 7 km/h (locked)">
+    {[0, 2, 4, 6, 8].map((t) => <g><line x1={px(t)} x2={px(t)} y1="4" y2="96" stroke="var(--grid)" /><text x={px(t)} y="114" text-anchor="middle">{t}</text></g>)}
+    {profiles.map((p, i) => (
+      <g>
+        <text x={PL - 10} y={22 + i * 30 + 4} text-anchor="end">{p.name}</text>
+        <path d={`M${px(0)},${14 + i * 30} H${px(p.kmh) - 4} Q${px(p.kmh)},${14 + i * 30} ${px(p.kmh)},${18 + i * 30} V${26 + i * 30} Q${px(p.kmh)},${30 + i * 30} ${px(p.kmh) - 4},${30 + i * 30} H${px(0)} Z`}
+          fill="var(--c-after)" opacity={p.locked ? 0.35 : 1} />
+        <text class="val" x={px(p.kmh) + 6} y={26 + i * 30}>{p.kmh}</text>
+        {p.note && <text x={px(p.kmh) + 40} y={26 + i * 30}>{p.locked ? '🔒 ' : '● '}{p.note}</text>}
+        <rect class="hit" x={PL} y={12 + i * 30} width={PW - PL} height="20" data-tip={`${p.name}: ${p.kmh} km/h${p.note ? ' · ' + p.note : ''}`} />
+      </g>
+    ))}
+    <line x1={px(0)} x2={px(0)} y1="4" y2="96" stroke="var(--muted)" />
+  </svg>
+</figure>
+
+<h2>What I built</h2>
+<ul>
+<li><strong>Controller tuning:</strong> DWB and MPPI tuned for 4-ton payloads on changing construction sites.</li>
+<li><strong>Behavior trees:</strong> for navigation, recovery and safety.</li>
+<li><strong>The mission state machine:</strong> modular, so adding or changing a state doesn't break the others; Nav2 lifecycle control, a 100 ms E-stop with obstacle auto-resume, and the MQTT interface to the app and cloud.</li>
+</ul>
+<h2>What I learned</h2>
+<p>Predictability beats cleverness. A state machine that makes the vehicle's behavior obvious to operators did more for adoption than any single tuning gain.</p>
+</Detail>

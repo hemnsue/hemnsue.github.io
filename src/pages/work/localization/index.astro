@@ -1,0 +1,50 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+// raw GPS fixes along the route; near the building they degrade (rejected by the gate)
+const fixes = [
+  [40,152,'ok'],[78,146,'ok'],[116,144,'ok'],[152,138,'ok'],[188,132,'ok'],[222,124,'ok'],
+  [262,104,'bad'],[290,140,'bad'],[322,92,'bad'],[350,136,'bad'],[384,98,'bad'],
+  [430,108,'ok'],[468,100,'ok'],[506,96,'ok'],[546,92,'ok'],[588,88,'ok'],[628,84,'ok'],[668,78,'ok'],[708,74,'ok'],
+];
+---
+<Detail section="work" slug="localization" facts={["dual EKF","RTK GNSS","IMU","wheel odometry"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 210" role="img" aria-label="Localization: GPS fixes degrade next to a building and are rejected by the gate; the fused path stays smooth through the gap">
+    <g class="dg lz">
+      <rect x="250" y="10" width="150" height="56" rx="4" fill="var(--line)" />
+      <text class="s" x="325" y="42" text-anchor="middle">building · multipath</text>
+      <rect x="250" y="70" width="150" height="110" fill="var(--warn)" opacity="0.06" />
+      <path d="M30,150 C140,140 220,118 330,112 S520,96 730,70" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round" />
+      <path class="fused" d="M30,150 C140,140 220,118 330,112 S520,96 730,70" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" />
+      {fixes.map(([x, y, q], i) => (
+        q === 'ok'
+          ? <circle class="gdot" cx={x} cy={y} r="4" fill="var(--accent2)" style={`animation-delay:${i * 0.42}s`} />
+          : <g class="gdot" style={`animation-delay:${i * 0.42}s`}><line x1={x - 4} y1={y - 4} x2={x + 4} y2={y + 4} stroke="var(--warn)" stroke-width="2" /><line x1={x - 4} y1={y + 4} x2={x + 4} y2={y - 4} stroke="var(--warn)" stroke-width="2" /></g>
+      ))}
+      <g class="veh"><rect x="-10" y="-6" width="20" height="12" rx="3" fill="var(--accent)" /><rect x="3" y="-4" width="3" height="8" fill="var(--bg)" /></g>
+      <g transform="translate(30,190)">
+        <circle cx="0" cy="-4" r="4" fill="var(--accent2)" /><text class="s" x="10" y="0">GPS fix accepted</text>
+        <g transform="translate(150,0)"><line x1="-4" y1="-8" x2="4" y2="0" stroke="var(--warn)" stroke-width="2" /><line x1="-4" y1="0" x2="4" y2="-8" stroke="var(--warn)" stroke-width="2" /><text class="s" x="10" y="0">rejected by the gate</text></g>
+        <g transform="translate(320,0)"><line x1="-6" y1="-4" x2="8" y2="-4" stroke="var(--accent)" stroke-width="2.5" /><text class="s" x="14" y="0">fused pose (EKF)</text></g>
+      </g>
+    </g>
+  </svg>
+  <div class="cap">Next to a building, GPS fixes jump around. The quality gate rejects them, and wheel odometry, IMU and visual odometry carry the pose smoothly until GPS is healthy again.</div>
+</figure>
+
+<div class="stats mono">
+  <div class="stat"><b>15 cm</b><small>localization accuracy</small></div>
+  <div class="stat"><b>2 signals</b><small>gate GPS: heading variance + Doppler speed</small></div>
+  <div class="stat"><b>auto</b><small>wheel radius and track width self-calibrate from GPS</small></div>
+</div>
+
+<h2>What I built</h2>
+<ul>
+<li><strong>Dual EKF:</strong> a smooth local filter for control and a GPS-anchored global filter for following the route, fusing dual-antenna RTK GNSS, visual odometry, wheel odometry and IMUs.</li>
+<li><strong>GPS quality gating:</strong> GPS only reaches the filter when it can be trusted, which works even at standstill. <a href="../../findings/trust-gps-heading/">How the gate works →</a></li>
+<li><strong>Slip-aware wheel odometry:</strong> compares wheel and IMU acceleration to detect slip, raises its uncertainty when slipping, and recalibrates itself from GPS.</li>
+</ul>
+<h2>What I learned</h2>
+<p>Most localization failures are trust failures: a filter accepting a measurement it shouldn't. Deciding <em>when</em> to believe a sensor matters as much as the filter itself.</p>
+</Detail>

@@ -1,0 +1,14 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+---
+<Detail section="work" slug="route-following" facts={["in progress"]}>
+<div class="callout">This project is in progress. A full write-up will follow once it's further along.</div>
+<h2>The idea</h2>
+<p>Follow a recorded route with lane discipline and reactive behavior from near-field vision: stay in lane, take junctions, hold or yield when something's in the way, and rejoin smoothly, without a prior map or a heavy global planner in the loop.</p>
+<h2>How I'm approaching it</h2>
+<ul>
+<li>A clear authority split between mission logic, the route follower and the navigation executor.</li>
+<li>Risk-driven development: name the risky assumptions first and test them in simulation before building.</li>
+</ul>
+<p>Until the write-up is ready, the <a href="../../tools/rejoin/">path rejoin visualizer</a> shows one of the building blocks.</p>
+</Detail>

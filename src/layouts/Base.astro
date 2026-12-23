@@ -1,0 +1,130 @@
+---
+import '../styles/global.css';
+import { GOATCOUNTER, SITE } from '../config.js';
+const { title = `${SITE.name} · ${SITE.role}`, description = SITE.description } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content={canonical} />
+  <meta name="twitter:card" content="summary" />
+  <script is:inline>
+    (function(){ var q=new URLSearchParams(location.search).get('theme');
+      var s=q||localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+      document.documentElement.setAttribute('data-theme', s); })();
+  </script>
+  {GOATCOUNTER && <script is:inline data-goatcounter={`https://${GOATCOUNTER}.goatcounter.com/count`} async src="//gc.zgo.at/count.js"></script>}
+</head>
+<body>
+  <canvas id="fleet" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <nav class="top mono">
+      <a class="id" href={base}><i>~/</i>himanshu-kumar</a>
+      <div class="links">
+        <a href={`${base}#work`}>work</a>
+        <a class="hide-sm" href={`${base}#projects`}>projects</a>
+        <a class="hide-sm" href={`${base}#findings`}>findings</a>
+        <a class="hide-sm" href={`${base}#tools`}>tools</a>
+        <a href={`${base}resume.pdf`} data-goatcounter-click="resume-download" data-goatcounter-title="Resume download (nav)">resume.pdf</a>
+        <button class="toggle mono" id="themeBtn" aria-label="Toggle dark mode">◐ light</button>
+      </div>
+    </nav>
+    <slot />
+    <footer class="foot mono">
+      <span>© 2026 himanshu kumar</span>
+      <span><a href={`mailto:${SITE.email}`}>email</a> · <a href={SITE.linkedin} rel="noopener">linkedin</a> · <a href={SITE.github} rel="noopener">github</a></span>
+    </footer>
+  </div>
+
+  <script is:inline>
+  /* hover tooltips for charts (any element with data-tip) */
+  (function(){
+    if (window.__tipInit) return; window.__tipInit = true;
+    var tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip);
+    document.addEventListener('mousemove', function(e){
+      var t = e.target.closest && e.target.closest('[data-tip]');
+      if (!t) { tip.style.display = 'none'; return; }
+      tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block';
+      tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+    });
+  })();
+
+  /* theme switch */
+  (function(){
+    var btn=document.getElementById('themeBtn'), root=document.documentElement;
+    function label(){ btn.textContent = root.getAttribute('data-theme')==='light' ? '◐ dark' : '◐ light'; }
+    label();
+    btn.addEventListener('click', function(){
+      var next = root.getAttribute('data-theme')==='light' ? 'dark' : 'light';
+      root.setAttribute('data-theme', next); localStorage.setItem('theme', next); label();
+    });
+  })();
+
+  /* little autonomous vehicles driving on the grid */
+  (function(){
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var cv=document.getElementById('fleet'), cx=cv.getContext('2d'), G=48, W=0, H=0, dpr=1;
+    var cars=[], MAX=6, lastSpawn=0, last=performance.now();
+    var DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
+    function resize(){ dpr=Math.min(window.devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+      cv.width=W*dpr; cv.height=H*dpr; cx.setTransform(dpr,0,0,dpr,0,0); }
+    addEventListener('resize', resize); resize();
+    function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+    function spawn(now){
+      var cols=Math.max(2,Math.floor(W/G)), rows=Math.max(2,Math.floor(H/G)), d=Math.floor(Math.random()*4);
+      var gx=1+Math.floor(Math.random()*(cols-1)), gy=1+Math.floor(Math.random()*(rows-1));
+      cars.push({x:gx*G-1, y:gy*G-1, d:d, v:38+Math.random()*34, born:now, life:9000+Math.random()*7000,
+                 trail:[], nextX:gx*G-1+DIRS[d][0]*G, nextY:gy*G-1+DIRS[d][1]*G,
+                 hue: Math.random()<0.75 ? '--accent' : '--accent2'});
+    }
+    function step(now){
+      var dt=Math.min((now-last)/1000, 0.05); last=now;
+      if (now-lastSpawn > 2200 && cars.length < MAX){ spawn(now); lastSpawn=now; }
+      cx.clearRect(0,0,W,H);
+      for (var i=cars.length-1;i>=0;i--){
+        var c=cars[i], dir=DIRS[c.d], age=now-c.born;
+        c.x+=dir[0]*c.v*dt; c.y+=dir[1]*c.v*dt;
+        if ((dir[0]>0&&c.x>=c.nextX)||(dir[0]<0&&c.x<=c.nextX)||(dir[1]>0&&c.y>=c.nextY)||(dir[1]<0&&c.y<=c.nextY)){
+          c.x=c.nextX; c.y=c.nextY;
+          var r=Math.random(); if (r<0.18) c.d=(c.d+1)%4; else if (r<0.36) c.d=(c.d+3)%4;
+          c.nextX=c.x+DIRS[c.d][0]*G; c.nextY=c.y+DIRS[c.d][1]*G;
+        }
+        c.trail.push([c.x,c.y]); if (c.trail.length>70) c.trail.shift();
+        if (age >= c.life || c.x<-60||c.y<-60||c.x>W+60||c.y>H+60){ cars.splice(i,1); continue; }
+        var fade=Math.max(0, Math.min(1, age/800, (c.life-age)/1200));
+        var col=css(c.hue), a=0.55*fade;
+        cx.lineWidth=2; cx.lineCap='round';
+        for (var k=1;k<c.trail.length;k++){
+          cx.strokeStyle=col; cx.globalAlpha=a*(k/c.trail.length)*0.6;
+          cx.beginPath(); cx.moveTo(c.trail[k-1][0],c.trail[k-1][1]); cx.lineTo(c.trail[k][0],c.trail[k][1]); cx.stroke();
+        }
+        var ang=Math.atan2(DIRS[c.d][1],DIRS[c.d][0]);
+        cx.save(); cx.translate(c.x,c.y); cx.rotate(ang);
+        cx.globalAlpha=a*0.35; cx.fillStyle=col;
+        cx.beginPath(); cx.moveTo(6,0); cx.arc(6,0,26,-0.45,0.45); cx.closePath(); cx.fill();
+        cx.globalAlpha=Math.min(1,a*1.6); cx.fillStyle=col;
+        cx.beginPath(); if (cx.roundRect) cx.roundRect(-8,-5,16,10,3); else cx.rect(-8,-5,16,10); cx.fill();
+        cx.fillStyle=css('--bg'); cx.fillRect(1,-3.2,3,6.4);
+        cx.restore();
+      }
+      cx.globalAlpha=1;
+      requestAnimationFrame(step);
+    }
+    document.addEventListener('visibilitychange', function(){ last=performance.now(); });
+    var t0=performance.now(); for (var n=0;n<3;n++){ spawn(t0-1500-n*900); } lastSpawn=t0;
+    requestAnimationFrame(step);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+---
+import Base from '../layouts/Base.astro';
+import { work, projects, findings, tools, path } from '../data/showcase.js';
+import Thumb from '../components/Thumb.astro';
+const base = import.meta.env.BASE_URL;
+const groups = [
+  { id: 'work', intro: 'Autonomous electric vehicles at Bullwork Mobility: the systems I built that now run at customer sites.', items: work, dir: 'work' },
+  { id: 'projects', intro: 'College and personal projects: where the autonomy work started.', items: projects, dir: 'projects' },
+  { id: 'findings', intro: 'Notes from building production autonomy: problems I hit in the field, how I found the cause, and what fixed it.', items: findings, dir: 'findings' },
+];
+---
+<Base>
+  <header class="hero">
+    <div>
+      <div class="who">
+        <div class="avatar"><img src={`${base}photo.jpg`} alt="Himanshu Kumar" onerror="this.remove()" /><span>HK</span></div>
+        <div><div class="nm">Himanshu Kumar</div><div class="kicker mono">// AUTONOMY ENGINEER · BENGALURU</div></div>
+      </div>
+      <h1>Software that drives real vehicles, in production.</h1>
+      <p class="lede">Perception, localization, mission logic and navigation for autonomous electric vehicles, running at customer sites across India and the UAE.</p>
+      <div class="cta mono">
+        <a class="btn primary" href={`${base}resume.pdf`} data-goatcounter-click="resume-download" data-goatcounter-title="Resume download (hero)">download resume</a>
+        <a class="btn" href="#work" data-tab="work">see my work</a>
+      </div>
+    </div>
+    <div class="console mono" aria-label="Key results">
+      <div class="bar"><b></b><b></b><b></b><span>system_status</span></div>
+      <div class="rows">
+        <div class="row"><span class="k"><span class="pulse"></span>deployment</span><span class="v ok">7 sites · IN + UAE</span></div>
+        <div class="row"><span class="k">interventions / hr</span><span class="v">30-45 → <span class="ok">0-2</span></span></div>
+        <div class="row"><span class="k">perception</span><span class="v blue">12.6-14.5 Hz · Orin NX</span></div>
+        <div class="row"><span class="k">localization</span><span class="v">15 cm · RTK+VIO+IMU</span></div>
+        <div class="row"><span class="k">seg. accuracy (site)</span><span class="v">19 → <span class="ok">48 mIoU</span></span></div>
+        <div class="row"><span class="k">speed profiles</span><span class="v">3.2 / 5.4 / 7 km/h · 4 t</span></div>
+      </div>
+    </div>
+  </header>
+
+  <section id="showcase">
+    <h2 class="sec mono"><i>01</i> / SHOWCASE</h2>
+    <div class="tabs mono" role="tablist">
+      <button role="tab" data-tab="work" class="on">work</button>
+      <button role="tab" data-tab="projects">projects</button>
+      <button role="tab" data-tab="findings">findings</button>
+      <button role="tab" data-tab="tools">tools</button>
+      <button role="tab" data-tab="path">path</button>
+    </div>
+
+    {groups.map((g, gi) => (
+      <div class={`panel${gi === 0 ? ' on' : ''}`} id={`p-${g.id}`}>
+        <p class="intro">{g.intro}</p>
+        <div class="grid">
+          {g.items.map((it) => (
+            <a class="mod" href={`${base}${g.dir}/${it.slug}/`}>
+              {g.dir === 'work' && <Thumb kind={it.slug} />}
+              {it.wip && <div class="wip mono">in progress</div>}
+              <div class="tag mono">{it.tag}</div>
+              <h3>{it.title}</h3>
+              <p>{it.summary}</p>
+              <div class="m mono">{it.metric}</div>
+              <span class="go mono">read →</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    ))}
+
+    <div class="panel" id="p-tools">
+      <p class="intro">Interactive tools that turn ideas from the work into something you can play with.</p>
+      <div class="grid3">
+        {tools.map((t) => (
+          <a class="mod" href={`${base}tools/${t.slug}/`}>
+            {t.wip && <div class="wip mono">soon</div>}
+            <div class="tag mono">{t.tag}</div>
+            <h3>{t.title}</h3>
+            <p>{t.summary}</p>
+            <div class="m mono">{t.metric}</div>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="panel" id="p-path">
+      <div class="timeline mono">
+        {path.map((p) => (<div><span class="when">{p.when}</span><span>{p.what}</span></div>))}
+      </div>
+      <div class="cta mono" style="margin-top:22px">
+        <a class="btn primary" href={`${base}resume.pdf`} data-goatcounter-click="resume-download" data-goatcounter-title="Resume download (path)">download resume</a>
+      </div>
+    </div>
+  </section>
+
+  <script is:inline>
+  (function(){
+    function open(name){
+      document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.tab===name); });
+      document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('on', p.id==='p-'+name); });
+    }
+    document.querySelectorAll('[data-tab]').forEach(function(el){
+      el.addEventListener('click', function(e){ e.preventDefault(); open(el.dataset.tab);
+        history.replaceState(null,'','#'+el.dataset.tab);
+        document.getElementById('showcase').scrollIntoView({behavior:'smooth'}); });
+    });
+    function fromHash(){ var h=location.hash.replace('#',''); if (h && document.getElementById('p-'+h)) { open(h); document.getElementById('showcase').scrollIntoView(); } }
+    fromHash(); addEventListener('hashchange', fromHash);
+  })();
+  </script>
+</Base>

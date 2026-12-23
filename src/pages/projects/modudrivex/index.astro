@@ -1,0 +1,32 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+const blocks = [
+  { x: 190, y: 40, t: 'localization', s: 'where am I?' },
+  { x: 470, y: 40, t: 'perception', s: 'what is around me?' },
+  { x: 470, y: 150, t: 'planning', s: 'where do I go?' },
+  { x: 190, y: 150, t: 'control', s: 'how do I get there?' },
+];
+---
+<Detail section="projects" slug="modudrivex" facts={["localization","perception","planning","control"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 660 200" role="img" aria-label="The four modules of an autonomous driving stack in a loop: localization, perception, planning, control">
+    <g class="dg md">
+      <rect x="190" y="40" width="280" height="110" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="5 6" />
+      {blocks.map((b) => (
+        <g>
+          <rect class="box" x={b.x - 80} y={b.y - 24} width="160" height="48" rx="10" />
+          <text x={b.x} y={b.y - 2} text-anchor="middle">{b.t}</text>
+          <text class="s" x={b.x} y={b.y + 14} text-anchor="middle">{b.s}</text>
+        </g>
+      ))}
+      <g class="pulse2"><circle r="6" fill="var(--accent)" /></g>
+      <text class="s" x="330" y="100" text-anchor="middle">CARLA simulator</text>
+    </g>
+  </svg>
+  <div class="cap">All four parts of an autonomous driving stack, built as swappable modules and run end to end in CARLA.</div>
+</figure>
+
+<h2>Why I built it</h2>
+<p>To understand how the pieces of an autonomy stack fit together end to end, before working on a real vehicle. Much of what I later built in production started here.</p>
+</Detail>

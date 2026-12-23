@@ -1,0 +1,27 @@
+---
+import Base from './Base.astro';
+import * as data from '../data/showcase.js';
+const { section, slug, facts = [] } = Astro.props;
+const items = data[section];
+const idx = items.findIndex((i) => i.slug === slug);
+const item = items[idx];
+const next = items[(idx + 1) % items.length];
+const base = import.meta.env.BASE_URL;
+const sectionName = { work: 'work', projects: 'projects', findings: 'findings', tools: 'tools' }[section];
+---
+<Base title={`${item.title} · Himanshu Kumar`} description={item.summary}>
+  <article class="detail">
+    <div class="crumb mono"><a href={`${base}#${sectionName}`}>← {sectionName}</a> / {item.tag}</div>
+    <h1>{item.title}</h1>
+    <p class="sum">{item.summary}</p>
+    <div class="facts mono">
+      <span>{item.metric}</span>
+      {facts.map((f) => <span>{f}</span>)}
+    </div>
+    <div class="prose"><slot /></div>
+    <div class="next mono">
+      <a href={`${base}#${sectionName}`}>← all {sectionName}</a>
+      {next.slug !== slug && <a href={`${base}${section}/${next.slug}/`}>next: {next.title} →</a>}
+    </div>
+  </article>
+</Base>

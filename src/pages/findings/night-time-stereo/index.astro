@@ -1,0 +1,39 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+// deterministic pseudo-random noise points
+const pts = Array.from({ length: 46 }, (_, i) => [20 + ((i * 53) % 260), 40 + ((i * 37) % 110)]);
+---
+<Detail section="findings" slug="night-time-stereo" facts={["stereo depth","low light","false positives"]}>
+
+<figure class="figure">
+  <div class="cmp ns">
+    <div class="side"><h5>RAW DEPTH · "ANYTHING IN THE BOX"</h5>
+      <svg viewBox="0 0 300 190" role="img" aria-label="Raw low-light depth noise inside the check box triggers a false obstacle">
+        <rect x="90" y="70" width="120" height="70" rx="4" fill="none" stroke="var(--warn)" stroke-width="2" stroke-dasharray="5 4" />
+        {pts.map(([x, y], i) => <circle class="noise" cx={x} cy={y} r="2.2" fill="var(--muted)" style={`animation-delay:${(i % 5) * 0.3}s`} />)}
+        <line x1="10" y1="160" x2="290" y2="160" stroke="var(--line)" stroke-width="2" />
+        <text x="150" y="182" text-anchor="middle" style="fill:var(--warn);font:11px monospace">⚠ obstacle! (false stop)</text>
+      </svg>
+    </div>
+    <div class="side"><h5>CROSS-CHECKED · GROUND PLANE + TIME</h5>
+      <svg viewBox="0 0 300 190" role="img" aria-label="Noise is rejected after checking against the fitted ground plane and requiring persistence">
+        <rect x="90" y="70" width="120" height="70" rx="4" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="5 4" />
+        {pts.map(([x, y], i) => <circle class="noise" cx={x} cy={y} r="2.2" fill="var(--muted)" opacity="0.25" style={`animation-delay:${(i % 5) * 0.3}s`} />)}
+        <line x1="10" y1="160" x2="290" y2="150" stroke="var(--accent)" stroke-width="2" />
+        <text x="292" y="144" text-anchor="end" style="fill:var(--muted);font:10px monospace">fitted ground plane</text>
+        <text x="150" y="182" text-anchor="middle" style="fill:var(--accent);font:11px monospace">✓ path clear (noise rejected)</text>
+      </svg>
+    </div>
+  </div>
+  <div class="cap">At night the camera raises its gain and stereo matching produces scattered, flickering depth points. A simple box check reads them as an obstacle; cross-checking against the ground plane and requiring persistence does not.</div>
+</figure>
+
+<h2>How to handle it</h2>
+<ul>
+<li><strong>Fix it at the sensor first:</strong> exposure and gain settings matter more than any downstream filter.</li>
+<li><strong>Never let one raw signal stop the vehicle alone:</strong> cross-check against the geometry layer, which reasons about a fitted ground plane, not raw points.</li>
+<li><strong>Require persistence:</strong> a real obstacle stays put across frames; noise flickers.</li>
+</ul>
+<h2>Lesson</h2>
+<p>Every sensor has conditions where it lies. Design the system so no single sensor's bad day can stop the vehicle on its own.</p>
+</Detail>

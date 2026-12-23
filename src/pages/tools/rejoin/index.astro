@@ -1,0 +1,89 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+---
+<Detail section="tools" slug="rejoin" facts={["quintic smoothstep", "curvature-limited", "interactive"]}>
+<p>When a vehicle is offset from the path it should follow (after avoiding something, after a stop, or when it starts off the line), it has to blend back on. Blend too fast and the curvature exceeds what the vehicle can turn; too slow and it wanders. Drag the sliders to see the trade-off.</p>
+
+<div class="tool-box">
+  <canvas id="rj" height="300"></canvas>
+  <div class="ctrls mono">
+    <label>lateral offset d <b id="vd"></b><input id="d" type="range" min="0.1" max="2.5" step="0.05" value="0.8"></label>
+    <label>speed v <b id="vv"></b><input id="v" type="range" min="0.3" max="2.5" step="0.05" value="1.5"></label>
+    <label>max yaw rate ω <b id="vw"></b><input id="w" type="range" min="0.1" max="1.0" step="0.05" value="0.4"></label>
+    <label>min turn radius R <b id="vr"></b><input id="r" type="range" min="1" max="8" step="0.1" value="3"></label>
+  </div>
+  <div class="readout mono" id="out"></div>
+</div>
+
+<h2>How it works</h2>
+<p>The lateral offset follows a <strong>quintic smoothstep</strong> over the rejoin length L:</p>
+<p><code>y(x) = d · (1 − s(x/L))</code>, &nbsp; <code>s(u) = 10u³ − 15u⁴ + 6u⁵</code></p>
+<p>It starts and ends with zero slope and zero curvature, so the controller sees a smooth, continuous path (C2). Its peak curvature is about <code>(10/√3) · d / L² ≈ 5.77 · d / L²</code>, so the shortest blend the vehicle can actually drive is:</p>
+<p><code>L = √(5.77 · d / κ_max)</code>, &nbsp; with <code>κ_max = min(ω / v, 1 / R)</code></p>
+<p>That's clamped to a sensible range (here 3-16 m). Faster driving or a lower yaw-rate limit means a longer, gentler rejoin.</p>
+
+<style>
+  .tool-box { margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  #rj { width:100%; display:block; border-radius:6px; background:var(--bg); }
+  .ctrls { display:grid; grid-template-columns:repeat(2,1fr); gap:10px 22px; margin-top:14px; font-size:13px; color:var(--muted); }
+  .ctrls label { display:flex; flex-direction:column; gap:4px; }
+  .ctrls b { color:var(--ink); font-weight:600; }
+  .ctrls input { width:100%; accent-color:var(--accent); }
+  .readout { margin-top:12px; font-size:13px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px 18px; }
+  .readout span b { color:var(--accent); }
+  @media (max-width: 820px) { .ctrls { grid-template-columns:1fr; } }
+</style>
+
+<script is:inline>
+(function(){
+  var cv=document.getElementById('rj'), cx=cv.getContext('2d');
+  var ids=['d','v','w','r'], el={}; ids.forEach(function(k){ el[k]=document.getElementById(k); el[k].addEventListener('input', draw); });
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function s(u){ return 10*u*u*u - 15*u*u*u*u + 6*u*u*u*u*u; }
+  function s2(u){ return 60*u - 180*u*u + 120*u*u*u; }
+  function draw(){
+    var d=+el.d.value, v=+el.v.value, w=+el.w.value, R=+el.r.value;
+    document.getElementById('vd').textContent=d.toFixed(2)+' m';
+    document.getElementById('vv').textContent=v.toFixed(2)+' m/s ('+(v*3.6).toFixed(1)+' km/h)';
+    document.getElementById('vw').textContent=w.toFixed(2)+' rad/s';
+    document.getElementById('vr').textContent=R.toFixed(1)+' m';
+    var kmax=Math.min(w/v, 1/R), Lraw=Math.sqrt(5.7735*d/kmax), L=Math.max(3, Math.min(16, Lraw));
+    var kpeak=5.7735*d/(L*L), ok=kpeak<=kmax*1.0001;
+    // canvas sizing
+    var dpr=Math.min(devicePixelRatio||1,2), Wc=cv.clientWidth, Hc=300; cv.width=Wc*dpr; cv.height=Hc*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+    cx.clearRect(0,0,Wc,Hc);
+    var X0=40, X1=Wc-20, span=18, sx=(X1-X0)/span, sy=60, yLine=Hc*0.68;   // world: x 0..18 m, y up to 2.5 m
+    // grid
+    cx.strokeStyle=css('--line'); cx.lineWidth=1;
+    for (var gx=0; gx<=span; gx+=2){ var px=X0+gx*sx; cx.beginPath(); cx.moveTo(px,10); cx.lineTo(px,Hc-20); cx.stroke(); }
+    // target path
+    cx.strokeStyle=css('--muted'); cx.setLineDash([6,6]); cx.beginPath(); cx.moveTo(X0-30,yLine); cx.lineTo(X1,yLine); cx.stroke(); cx.setLineDash([]);
+    cx.fillStyle=css('--muted'); cx.font='12px monospace'; cx.fillText('target path', X1-90, yLine+18);
+    // blend
+    cx.strokeStyle=ok?css('--accent'):css('--warn'); cx.lineWidth=3; cx.beginPath();
+    for (var i=0;i<=200;i++){ var x=i/200*span, u=Math.min(1,x/L), y=d*(1-s(u)); var px=X0+x*sx, py=yLine-y*sy; if(i===0) cx.moveTo(px,py); else cx.lineTo(px,py); }
+    cx.stroke();
+    // L marker
+    var pL=X0+L*sx; cx.strokeStyle=css('--accent2'); cx.lineWidth=1; cx.beginPath(); cx.moveTo(pL,20); cx.lineTo(pL,Hc-20); cx.stroke();
+    cx.fillStyle=css('--accent2'); cx.fillText('L = '+L.toFixed(1)+' m', Math.min(pL+6, X1-80), 30);
+    // curvature profile (small, bottom)
+    cx.strokeStyle=css('--accent2'); cx.globalAlpha=0.6; cx.lineWidth=1.5; cx.beginPath();
+    var ky=Hc-24, kscale=30/Math.max(kmax,1e-3);
+    for (var j=0;j<=200;j++){ var xx=j/200*span, uu=Math.min(1,xx/L), kk=Math.abs(d/(L*L)*s2(uu)); var qx=X0+xx*sx, qy=ky-kk*kscale; if(j===0) cx.moveTo(qx,qy); else cx.lineTo(qx,qy); }
+    cx.stroke(); cx.globalAlpha=1;
+    cx.strokeStyle=css('--warn'); cx.setLineDash([3,4]); cx.beginPath(); cx.moveTo(X0,ky-kmax*kscale); cx.lineTo(X1,ky-kmax*kscale); cx.stroke(); cx.setLineDash([]);
+    cx.fillStyle=css('--muted'); cx.fillText('curvature (limit dashed)', X0+4, ky-kmax*kscale-6);
+    // vehicle at start
+    cx.save(); cx.translate(X0, yLine-d*sy); cx.fillStyle=css('--accent'); cx.fillRect(-14,-8,28,16); cx.fillStyle=css('--bg'); cx.fillRect(5,-5,5,10); cx.restore();
+    document.getElementById('out').innerHTML =
+      '<span>κ_max = min(ω/v, 1/R) = <b>'+kmax.toFixed(3)+'</b> 1/m</span>'+
+      '<span>needed L = <b>'+Lraw.toFixed(2)+' m</b></span>'+
+      '<span>used L (3-16 m) = <b>'+L.toFixed(2)+' m</b></span>'+
+      '<span>peak curvature = <b>'+kpeak.toFixed(3)+'</b> 1/m '+(ok?'✓ within limit':'⚠ exceeds limit (clamped)')+'</span>';
+  }
+  addEventListener('resize', draw);
+  new MutationObserver(draw).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+  draw();
+})();
+</script>
+</Detail>

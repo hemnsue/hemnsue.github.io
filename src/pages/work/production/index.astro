@@ -1,0 +1,58 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+const events = [
+  { when: 'Jan 2025', what: 'intern', sub: 'mission logic' },
+  { when: 'mid 2025', what: 'coir UGV', sub: 'world first' },
+  { when: 'Jul 2025', what: 'full-time', sub: 'autonomy' },
+  { when: 'Feb 2026', what: 'promoted', sub: 'tech owner' },
+  { when: '2026', what: 'first customer', sub: 'accepted' },
+  { when: 'now', what: '7 sites', sub: 'India + UAE' },
+];
+---
+<Detail section="work" slug="production" facts={["7 customer sites","India + UAE","4-ton payload"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 170" role="img" aria-label="Timeline from intern in January 2025 to 7 customer sites today">
+    <g class="dg tl">
+      <line x1="50" x2="710" y1="60" y2="60" stroke="var(--line)" stroke-width="3" stroke-linecap="round" />
+      <line class="bar" x1="50" x2="710" y1="60" y2="60" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+      {events.map((e, i) => (
+        <g class="pt" style={`animation-delay:${i * 0.8}s`}>
+          <circle cx={50 + i * 132} cy="60" r={i === events.length - 1 ? 9 : 7} fill={i === events.length - 1 ? 'var(--accent)' : 'var(--panel)'} stroke="var(--accent)" stroke-width="2" />
+          <text class="s" x={50 + i * 132} y="36" text-anchor="middle">{e.when}</text>
+          <text x={50 + i * 132} y="94" text-anchor="middle">{e.what}</text>
+          <text class="s" x={50 + i * 132} y="112" text-anchor="middle">{e.sub}</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <div class="cap">From an internship to production: the autonomy stack I own now runs at 7 customer sites in two countries.</div>
+</figure>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 110" role="img" aria-label="Release flow: dev, stage and prod in-house test vehicles, then customer sites">
+    <g class="dg">
+      {['dev', 'stage', 'prod', 'customer sites'].map((n, i) => (
+        <g>
+          <rect class="box" x={20 + i * 186} y="24" width="150" height="52" rx="8" style={i === 3 ? 'stroke:var(--accent)' : ''} />
+          <text x={95 + i * 186} y="48" text-anchor="middle">{n}</text>
+          <text class="s" x={95 + i * 186} y="66" text-anchor="middle">{i < 3 ? 'in-house vehicle' : '7 sites · IN + UAE'}</text>
+          {i < 3 && <path class="flow" d={`M${170 + i * 186},50 H${206 + i * 186}`} />}
+        </g>
+      ))}
+    </g>
+  </svg>
+  <div class="cap">Every change is proven on in-house test vehicles, dev to stage to prod, before it reaches a customer site.</div>
+</figure>
+
+<div class="stats mono">
+  <div class="stat"><b>7</b><small>customer sites · 5 India, 2 UAE</small></div>
+  <div class="stat"><b>4 t</b><small>payload, autonomous construction hauling</small></div>
+  <div class="stat"><b>world first</b><small>coir-beating autonomous UGV, deployed as an intern</small></div>
+</div>
+
+<h2>What it took</h2>
+<p>As an intern I was entrusted with deploying the company's first commercial autonomous vehicle: dual RTK GPS setup, camera tuning, controller calibration, boot-level automation and on-site validation. Since then the stack has grown into what runs at customer sites today, and the first customer vehicle passed acceptance tests, leading to follow-on orders in construction and surveillance.</p>
+<h2>What I learned</h2>
+<p>Production is a different discipline from prototyping. The work that matters most is the unglamorous part: recovery, diagnostics, predictable behavior and earning operators' trust.</p>
+</Detail>

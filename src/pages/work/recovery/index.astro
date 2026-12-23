@@ -1,0 +1,58 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+import BarCompare from '../../../components/BarCompare.astro';
+const steps = [
+  { t: 'driving', s: 'all healthy' },
+  { t: 'fault', s: 'camera lost' },
+  { t: 'hold', s: 'vehicle held' },
+  { t: 'recover', s: 'restart camera' },
+  { t: 'resume', s: 'mission continues' },
+];
+---
+<Detail section="work" slug="recovery" facts={["ROS 2","state machine","fault isolation"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 210" role="img" aria-label="Recovery sequence: driving, fault detected, motion held, only the failed subsystem restarted, mission resumes">
+    <g class="rc">
+      <line x1="76" x2="684" y1="40" y2="40" stroke="var(--line)" stroke-width="3" stroke-linecap="round" />
+      <line class="prog" x1="76" x2="684" y1="40" y2="40" />
+      {steps.map((st, i) => (
+        <g>
+          <circle cx={76 + i * 152} cy="40" r="9" fill="var(--panel)" stroke="var(--line)" stroke-width="2" />
+          <rect class="step" x={i * 152 + 4} y="64" width="144" height="58" rx="8" />
+          <rect class="hl" x={i * 152 + 4} y="64" width="144" height="58" rx="8" style={`animation-delay:${i * 2}s`} />
+          <text x={i * 152 + 76} y="88" text-anchor="middle">{st.t}</text>
+          <text class="s" x={i * 152 + 76} y="108" text-anchor="middle">{st.s}</text>
+        </g>
+      ))}
+      <text class="s" x="10" y="160">subsystems</text>
+      {['camera', 'imu', 'vio', 'localization'].map((n, i) => (
+        <g>
+          <circle cx={130 + i * 150} cy="156" r="7" class={i === 0 ? 'cam' : ''} fill={i === 0 ? undefined : 'var(--accent)'} />
+          <text class="s" x={146 + i * 150} y="160">{n}</text>
+        </g>
+      ))}
+      <text class="flt" x="130" y="188" style="font:11px monospace" text-anchor="middle">⚠ fault</text>
+    </g>
+  </svg>
+  <div class="cap">A loose camera cable mid-mission: the system names the failed subsystem, holds the vehicle, restarts only the camera, and carries on. The operator app is told at each step.</div>
+</figure>
+
+<BarCompare
+  title="Manual interventions per hour"
+  sub="Field testing, before and after the diagnostics and recovery system. Lighter segment = range."
+  beforeName="Before" afterName="After" unit="/hr"
+  rows={[{ label: 'Interventions', before: 30, beforeHi: 45, after: 0, afterHi: 2 }]}
+  max={50}
+/>
+
+<h2>How it works</h2>
+<ul>
+<li><strong>Pinpoint:</strong> diagnostics identify exactly which subsystem failed: camera, IMU, visual odometry, point-cloud rate or localization.</li>
+<li><strong>Stop safely:</strong> motion is held while recovery runs, so the vehicle never drives on bad data.</li>
+<li><strong>Recover only what broke:</strong> in priority order: restart a sensor, re-initialize a node, or reset odometry in the right frame.</li>
+<li><strong>Resume and report:</strong> the vehicle continues and the operator app shows what happened.</li>
+</ul>
+<h2>What I learned</h2>
+<p>Reliability comes from knowing <em>what</em> failed. Once the system could name the failure precisely, the right recovery became obvious, and most of them could be automated.</p>
+</Detail>

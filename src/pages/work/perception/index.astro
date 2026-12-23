@@ -1,0 +1,65 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+import BarCompare from '../../../components/BarCompare.astro';
+---
+<Detail section="work" slug="perception" facts={["Jetson Orin NX","TensorRT FP16","SegFormer-B0","YOLO11","OC-SORT","C++"]}>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Perception pipeline: stereo camera feeds three layers (terrain, geometry, identity) which are fused into a costmap for Nav2">
+    <g class="pp">
+      <rect class="box" x="10" y="118" width="120" height="64" rx="8" />
+      <text x="70" y="146" text-anchor="middle">stereo</text><text x="70" y="164" text-anchor="middle">camera</text>
+      <text class="s" x="70" y="200" text-anchor="middle">RGB + depth + IMU</text>
+
+      <path class="flow" d="M130,150 C170,150 170,58 210,58" /><path class="flow" d="M130,150 H210" /><path class="flow" d="M130,150 C170,150 170,242 210,242" />
+
+      <rect class="box" x="210" y="26" width="220" height="64" rx="8" />
+      <text x="226" y="50">TERRAIN</text><text class="s" x="226" y="70">SegFormer · what surface?</text>
+      <rect x="380" y="40" width="10" height="10" rx="2" fill="var(--accent)" class="cell" /><rect x="394" y="40" width="10" height="10" rx="2" fill="var(--accent2)" class="cell" style="animation-delay:.4s" /><rect x="408" y="40" width="10" height="10" rx="2" fill="var(--warn)" class="cell" style="animation-delay:.8s" />
+
+      <rect class="box" x="210" y="118" width="220" height="64" rx="8" />
+      <text x="226" y="142">GEOMETRY</text><text class="s" x="226" y="162">plane fit · height, drops</text>
+      <path d="M380,166 L418,156" stroke="var(--accent2)" stroke-width="2" /><circle cx="400" cy="146" r="3" fill="var(--warn)" class="cell" />
+
+      <rect class="box" x="210" y="210" width="220" height="64" rx="8" />
+      <text x="226" y="234">IDENTITY</text><text class="s" x="226" y="254">YOLO11 · never touch</text>
+      <rect x="384" y="222" width="30" height="24" rx="3" fill="none" stroke="var(--warn)" stroke-width="2" class="cell" />
+
+      <path class="flow" d="M430,58 C470,58 470,150 510,150" /><path class="flow" d="M430,150 H510" /><path class="flow" d="M430,242 C470,242 470,150 510,150" />
+
+      <rect class="box" x="510" y="118" width="110" height="64" rx="8" />
+      <text x="565" y="146" text-anchor="middle">fusion</text><text class="s" x="565" y="166" text-anchor="middle">each layer wins</text>
+      <text class="s" x="565" y="200" text-anchor="middle">its own question</text>
+
+      <path class="flow" d="M620,150 H650" />
+      <rect class="box" x="650" y="106" width="100" height="88" rx="8" />
+      {Array.from({ length: 36 }).map((_, i) => {
+        const c = i % 6, r = Math.floor(i / 6);
+        const hot = (c === 4 && r === 1) || (c === 4 && r === 2) || (c === 1 && r === 4);
+        return <rect x={662 + c * 13} y={116 + r * 11} width="11" height="9" rx="1.5" fill={hot ? 'var(--warn)' : 'var(--accent)'} opacity={hot ? 0.9 : 0.18 + ((c + r) % 3) * 0.12} />;
+      })}
+      <text class="s" x="700" y="214" text-anchor="middle">costmap · 12 Hz</text>
+    </g>
+  </svg>
+  <div class="cap">Three layers, three questions. Terrain says what the surface is, geometry says whether something blocks the way, identity says whether it must never be touched. The fused result drives the navigation costmap.</div>
+</figure>
+
+<BarCompare
+  title="Adapting the terrain model to Indian sites"
+  sub="Mean IoU on the India site test set (%). Original model trained on US off-road data; adapted model retrained with a self-built site dataset."
+  beforeName="Original" afterName="Site-adapted" unit="" max={100}
+  rows={[
+    { label: 'Mean (mIoU)', before: 19.2, after: 48.4 },
+  ]}
+/>
+
+<h2>What I built</h2>
+<ul>
+<li><strong>Terrain:</strong> SegFormer-B0, 7 terrain classes mapped to a graded traversal cost, trained and site-adapted by me.</li>
+<li><strong>Geometry:</strong> stereo depth with a per-frame ground-plane fit, gated by the IMU, for blocking structure and drop-offs.</li>
+<li><strong>Identity:</strong> YOLO11 detection with OC-SORT tracking and depth-fused 3D positions.</li>
+<li><strong>Integration:</strong> custom Nav2 costmap layers; the whole pipeline runs at <strong>12.6-14.5 Hz</strong> on a Jetson Orin NX, with segmentation at about <strong>7.3 ms</strong> of GPU time.</li>
+</ul>
+<h2>What I learned</h2>
+<p>Inference is rarely the bottleneck. The biggest speed-up came from fixing how the camera stream was shared, not from a faster network. See <a href="../../findings/one-camera-two-subscribers/">One camera, two subscribers, 10x slower</a>.</p>
+</Detail>

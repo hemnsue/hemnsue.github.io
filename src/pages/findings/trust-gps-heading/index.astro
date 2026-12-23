@@ -1,0 +1,48 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+---
+<Detail section="findings" slug="trust-gps-heading" facts={["dual-antenna RTK","gating","standstill"]}>
+
+<figure class="figure">
+  <div class="mono" style="font-size:13px;color:var(--muted);margin-bottom:10px">Try it: toggle the two signals and see whether GPS reaches the filter.</div>
+  <div class="gate" id="gate">
+    <button id="gHead" class="yes" aria-pressed="true">heading variance<b>low · both antennas see sky</b></button>
+    <span class="mono" style="color:var(--muted)">OR</span>
+    <button id="gMove" aria-pressed="false">Doppler ground speed<b>stationary</b></button>
+    <span class="mono" style="color:var(--muted)">→</span>
+    <div class="res pass" id="gRes">GPS → EKF ✓</div>
+  </div>
+  <div class="cap" id="gWhy">Heading is trustworthy, so GPS is accepted, even while standing still.</div>
+</figure>
+
+<h2>Two independent signals</h2>
+<ul>
+<li><strong>Heading uncertainty from a dual-antenna receiver:</strong> when both antennas see the sky, the heading variance is low and the fix is reliable. This works at standstill, which solves the "stopped at a building exit" problem.</li>
+<li><strong>Doppler ground speed:</strong> when the receiver says the vehicle is genuinely moving, position changes reflect real motion rather than noise. This covers brief heading dropouts.</li>
+</ul>
+<p>GPS flows when <em>either</em> says it's healthy, and is blocked only when the heading is degraded <em>and</em> the vehicle is stationary.</p>
+<h2>A gotcha worth knowing</h2>
+<p>Gates are only as good as the numbers feeding them. If an upstream node caps the uncertainty it publishes, a variance gate can never fire. Look at what the signal really does before trusting a threshold.</p>
+
+<script is:inline>
+(function(){
+  var h=document.getElementById('gHead'), m=document.getElementById('gMove'), r=document.getElementById('gRes'), w=document.getElementById('gWhy');
+  var head=true, move=false;
+  function render(){
+    h.classList.toggle('yes', head); h.setAttribute('aria-pressed', head);
+    h.querySelector('b').textContent = head ? 'low · both antennas see sky' : 'high · antenna blocked';
+    m.classList.toggle('yes', move); m.setAttribute('aria-pressed', move);
+    m.querySelector('b').textContent = move ? 'moving · position change is real' : 'stationary';
+    var ok = head || move;
+    r.className = 'res ' + (ok ? 'pass' : 'block'); r.textContent = ok ? 'GPS → EKF ✓' : 'GPS blocked ✕';
+    w.textContent = head && move ? 'Both signals agree GPS is healthy: accepted.'
+      : head ? 'Heading is trustworthy, so GPS is accepted, even while standing still.'
+      : move ? 'Heading is degraded, but the vehicle is genuinely moving, so position changes are real: accepted.'
+      : 'Heading degraded and standing still: a jumping fix here would be noise, so GPS is blocked and odometry carries the pose.';
+  }
+  h.addEventListener('click', function(){ head=!head; render(); });
+  m.addEventListener('click', function(){ move=!move; render(); });
+  render();
+})();
+</script>
+</Detail>

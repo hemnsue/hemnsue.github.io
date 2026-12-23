@@ -1,0 +1,54 @@
+---
+import Detail from '../../../layouts/Detail.astro';
+import BarCompare from '../../../components/BarCompare.astro';
+---
+<Detail section="findings" slug="one-camera-two-subscribers" facts={["ROS 2","DDS","composition"]}>
+
+<figure class="figure">
+  <div class="cmp">
+    <div class="side"><h5>BEFORE · two subscriptions</h5>
+      <svg viewBox="0 0 340 170" role="img" aria-label="Before: two nodes each subscribe to the camera driver, delivery collapses">
+        <g class="dg">
+          <rect class="box" x="10" y="62" width="96" height="46" rx="8" /><text x="58" y="82" text-anchor="middle">camera</text><text class="s" x="58" y="98" text-anchor="middle">driver process</text>
+          <path d="M106,78 C150,78 160,40 200,40" stroke="var(--warn)" stroke-width="2" stroke-dasharray="3 9" fill="none" />
+          <path d="M106,92 C150,92 160,130 200,130" stroke="var(--warn)" stroke-width="2" stroke-dasharray="3 9" fill="none" />
+          <rect class="box" x="200" y="18" width="130" height="44" rx="8" /><text x="265" y="38" text-anchor="middle">segmentation</text><text class="s" x="265" y="54" text-anchor="middle">1.7 Hz · 14% busy</text>
+          <rect class="box" x="200" y="108" width="130" height="44" rx="8" /><text x="265" y="128" text-anchor="middle">detection</text><text class="s" x="265" y="144" text-anchor="middle">starved too</text>
+        </g>
+      </svg>
+    </div>
+    <div class="side"><h5>AFTER · one subscription + relay</h5>
+      <svg viewBox="0 0 340 170" role="img" aria-label="After: one node subscribes and relays frames in-process to the second node">
+        <g class="dg">
+          <rect class="box" x="10" y="62" width="96" height="46" rx="8" /><text x="58" y="82" text-anchor="middle">camera</text><text class="s" x="58" y="98" text-anchor="middle">driver process</text>
+          <path class="flow" d="M106,85 C150,85 160,40 200,40" />
+          <rect class="box" x="200" y="18" width="130" height="44" rx="8" style="stroke:var(--accent)" /><text x="265" y="38" text-anchor="middle">segmentation</text><text class="s" x="265" y="54" text-anchor="middle">relays first</text>
+          <path class="flow" d="M265,62 V108" />
+          <text class="s" x="272" y="90">in-process</text>
+          <rect class="box" x="200" y="108" width="130" height="44" rx="8" /><text x="265" y="128" text-anchor="middle">detection</text><text class="s" x="265" y="144" text-anchor="middle">pointer hand-off</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="cap">A second ordinary subscriber to the camera driver collapsed delivery for everyone. One subscriber that relays frames in-process, inside a multi-threaded container, fixed it.</div>
+</figure>
+
+<BarCompare
+  title="Measured rates, back to back on the same scene"
+  sub="Frames processed per second (Hz)."
+  beforeName="Before" afterName="After" unit="Hz"
+  rows={[
+    { label: 'Two-node pipeline', before: 1.7, after: 17.6 },
+    { label: 'QoS fix, one node', before: 10, after: 29 },
+  ]}
+  max={30}
+/>
+
+<h2>Lessons</h2>
+<ul>
+<li><strong>Measure busy time, not just rate.</strong> 14% busy at 1.7 Hz meant the node was starved, so the fix was upstream, not in my code.</li>
+<li><strong>Composition alone isn't enough.</strong> Two components still open two subscriptions to an external publisher.</li>
+<li><strong>Measuring can cause it.</strong> Tools that subscribe to a topic, like <code>ros2 topic hz</code>, can trigger the very slowdown you're measuring.</li>
+<li><strong>Sensor streams want best-effort QoS.</strong> A late frame is worthless; reliable delivery back-pressures every consumer.</li>
+</ul>
+</Detail>
