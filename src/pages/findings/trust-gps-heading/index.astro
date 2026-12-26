@@ -1,7 +1,7 @@
 ---
 import Detail from '../../../layouts/Detail.astro';
 ---
-<Detail section="findings" slug="trust-gps-heading" facts={["dual-antenna RTK","gating","standstill"]}>
+<Detail section="findings" slug="trust-gps-heading" facts={["dual-antenna RTK","gating","standstill","heading filter"]}>
 
 <figure class="figure">
   <div class="mono" style="font-size:13px;color:var(--muted);margin-bottom:10px">Try it: toggle the two signals and see whether GPS reaches the filter.</div>
@@ -21,8 +21,26 @@ import Detail from '../../../layouts/Detail.astro';
 <li><strong>Doppler ground speed:</strong> when the receiver says the vehicle is genuinely moving, position changes reflect real motion rather than noise. This covers brief heading dropouts.</li>
 </ul>
 <p>GPS flows when <em>either</em> says it's healthy, and is blocked only when the heading is degraded <em>and</em> the vehicle is stationary.</p>
-<h2>A gotcha worth knowing</h2>
-<p>Gates are only as good as the numbers feeding them. If an upstream node caps the uncertainty it publishes, a variance gate can never fire. Look at what the signal really does before trusting a threshold.</p>
+<h2>Earning a low variance</h2>
+<p>The heading variance isn't taken from the receiver at face value. A GPS heading only reaches the heading filter after it passes a set of physical checks:</p>
+<div class="why">
+  <div><b>RTK fixed</b><span>Only a fixed carrier solution gives a centimetre-level baseline between the antennas. A float solution doesn't count.</span></div>
+  <div><b>The receiver's own accuracy</b><span>The receiver reports how accurate it thinks the heading is. A loose estimate is rejected.</span></div>
+  <div><b>The baseline matches the hardware</b><span>The antennas are a known distance apart. A fix that measures a different distance is garbage, however confident it looks.</span></div>
+  <div><b>It agrees with the prediction</b><span>Each heading is checked against what the gyro predicted. Outliers are rejected, and a long run of rejections means the filter itself has drifted, so it re-anchors to GPS.</span></div>
+</div>
+
+<h2>Moving and parked aren't symmetric</h2>
+<p>One fast Doppler reading is enough to declare the vehicle moving. Declaring it stationary needs a run of slow readings in a row. A single noisy sample can't flip it into the state that blocks GPS.</p>
+
+<h2>Two gotchas worth knowing</h2>
+<ul>
+<li><strong>Presence is not validity.</strong> Before it initialises, the heading source publishes a heading of zero with a huge variance. The message exists, but it isn't a heading. Gate on the variance, never on whether a message arrived.</li>
+<li><strong>Gates are only as good as the numbers feeding them.</strong> If an upstream node caps the uncertainty it publishes, a variance gate can never fire. Look at what the signal really does before trusting a threshold.</li>
+</ul>
+
+<h2>Drive loose, define tight</h2>
+<p>This gate is deliberately forgiving, because the filter keeps correcting while the vehicle drives. Fixing the map origin uses the same signal with a far stricter limit, because the origin is used by every mission at the site. <a href="../../work/localization/ekf-fusion/">How the whole fusion layer works →</a></p>
 
 <script is:inline>
 (function(){

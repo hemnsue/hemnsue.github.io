@@ -80,4 +80,7 @@ export const deepdives = [
   { slug: 'wheel-odometry', parent: 'localization', tag: 'localization · deep dive', title: 'Self-aware wheel odometry',
     summary: 'Wheel odometry that notices when it is slipping, recalibrates itself, and carries the vehicle through GPS-denied stretches.',
     metric: 'slip detection · self-calibration · indoor/outdoor' },
+  { slug: 'ekf-fusion', parent: 'localization', tag: 'localization · deep dive', title: 'What reaches the EKF',
+    summary: 'The gate that decides which sensors the filters may believe, when, and how much, plus tuning the filters so their confidence is honest.',
+    metric: 'heading σ 8.5° → 3° · ~2 min GPS outage' },
 ];

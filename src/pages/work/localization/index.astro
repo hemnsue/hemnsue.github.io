@@ -34,14 +34,15 @@ const fixes = [
 </figure>
 
 <div class="stats mono">
-  <div class="stat"><b>15 cm</b><small>localization accuracy</small></div>
+  <div class="stat"><b>15 cm</b><small>accuracy with an RTK fix</small></div>
   <div class="stat"><b>2 signals</b><small>gate GPS: heading variance + Doppler speed</small></div>
   <div class="stat"><b>auto</b><small>wheel radius calibrates from GPS, track width from the IMU</small></div>
 </div>
 
-<h2>Deep dive</h2>
+<h2>Deep dives</h2>
 <div class="grid">
   <a class="mod" href="wheel-odometry/"><div class="tag mono">localization · deep dive</div><h3>Self-aware wheel odometry</h3><p>Wheel odometry that notices when it's slipping, recalibrates itself, and carries the vehicle through GPS-denied stretches.</p><div class="m mono">slip detection · self-calibration · indoor/outdoor</div><span class="go mono">read →</span></a>
+  <a class="mod" href="ekf-fusion/"><div class="tag mono">localization · deep dive</div><h3>What reaches the EKF</h3><p>The gate that decides which sensors the filters may believe, when, and how much, plus tuning the filters so their confidence is honest.</p><div class="m mono">heading σ 8.5° → 3° · ~2 min GPS outage</div><span class="go mono">read →</span></a>
 </div>
 
 <h2>What I built</h2>

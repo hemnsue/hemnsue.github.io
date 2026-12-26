@@ -1,0 +1,257 @@
+---
+import Detail from '../../../../layouts/Detail.astro';
+
+// ---------- architecture: which sources reach which filter, per mode ----------
+const MODES = ['gps', 'tag', 'map', 'idle'];
+const sources = [
+  { t: 'wheel speed', s: 'slip-aware', local: MODES, global: MODES },
+  { t: 'IMU #1', s: 'camera IMU', local: MODES, global: MODES },
+  { t: 'visual odometry', s: 'pure VO', local: MODES, global: ['gps', 'tag'] },
+  { t: 'GPS-aided heading', s: 'IMU #2 + 2 antennas', local: ['gps'], global: ['gps'] },
+  { t: 'RTK position', s: 'GNSS', local: [], global: ['gps'] },
+  { t: 'tag pose', s: 'indoor markers', local: [], global: ['tag'] },
+  { t: 'visual map pose', s: 'mapped area', local: [], global: ['map'] },
+];
+const SY = (i) => 50 + i * 42;
+const localIn = [62, 82, 102, 122];
+const globalIn = [194, 213, 232, 251, 270, 289, 308];
+const curve = (y1, y2) => `M250,${y1} C340,${y1} 340,${y2} 430,${y2}`;
+const cls = (modes) => 'ln ' + modes.map((m) => 'm-' + m).join(' ');
+const blocked = (s) => MODES.filter((m) => !s.local.includes(m) && !s.global.includes(m)).map((m) => 'b-' + m).join(' ');
+
+// ---------- chart 1: reported heading uncertainty (simulated shapes) ----------
+const W = 640, H = 190, L = 44, R = 16, T = 14, B = 28;
+const TN = 120, OUT0 = 60, OUT1 = 100;
+const ts = Array.from({ length: TN * 2 + 1 }, (_, k) => k / 2);
+const saw = (t, lo, hi) => lo + (hi - lo) * ((t % 2) / 2);
+const yawDefault = ts.map((t) => t < OUT0 ? saw(t, 7.8, 9.2) : t < OUT1 ? Math.min(17, 9.2 + 1.1 * (t - OUT0)) : t < OUT1 + 4 ? Math.max(saw(t, 7.8, 9.2), 17 - 4 * (t - OUT1)) : saw(t, 7.8, 9.2));
+const yawTuned = ts.map((t) => t < OUT0 ? saw(t, 2.7, 3.3) : t < OUT1 ? 3.3 + 6.4 * Math.sqrt((t - OUT0) / 40) : t < OUT1 + 3 ? Math.max(saw(t, 2.7, 3.3), 9.7 - 3 * (t - OUT1)) : saw(t, 2.7, 3.3));
+const yawZero = ts.map(() => 1.1);
+const X1 = (t) => L + (t / TN) * (W - L - R);
+const Y1 = (v) => T + (1 - v / 20) * (H - T - B);
+const path1 = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${X1(ts[i]).toFixed(1)},${Y1(v).toFixed(1)}`).join(' ');
+
+// ---------- chart 2: reported position uncertainty through a GPS outage (relative) ----------
+const TN2 = 180, G0 = 20, G1 = 140;
+const t2 = Array.from({ length: TN2 + 1 }, (_, k) => k);
+const pos = t2.map((t) => t < G0 ? 0.06 : t <= G1 ? 0.06 + 0.78 * ((t - G0) / (G1 - G0)) ** 1.6 : Math.max(0.06, 0.84 - 0.3 * (t - G1)));
+const WARN = 0.5, STOP = 1.0;
+const X2 = (t) => L + (t / TN2) * (W - L - R);
+const Y2 = (v) => T + (1 - v / 1.1) * (H - T - B);
+const path2 = pos.map((v, i) => `${i ? 'L' : 'M'}${X2(t2[i]).toFixed(1)},${Y2(v).toFixed(1)}`).join(' ');
+
+// ---------- datum checklist ----------
+const datum = [
+  { t: 'heading settled', s: 'a strict test' },
+  { t: 'enough fixes', s: 'a full window' },
+  { t: 'worst fix good', s: 'not the average' },
+  { t: 'holding still', s: 'positions agree' },
+  { t: 'origin fixed', s: 'averaged, GPS on' },
+];
+---
+<Detail section="deepdives" slug="ekf-fusion" facts={["dual EKF","covariance gate","RTK GNSS","2 IMUs"]}>
+<p>A Kalman filter is only as good as what you feed it. It will happily fuse a GPS fix from beside a wall, a heading from a sensor that hasn't started yet, or the same IMU counted twice, and then report that it's very confident. I built the layer that decides <strong>what reaches the filters, when, and how much it should be believed</strong>, and tuned the filters so the confidence they report is honest.</p>
+
+<figure class="figure">
+  <div class="modes" id="modes" role="group" aria-label="Navigation mode">
+    <button data-m="gps" aria-pressed="true">GPS navigation</button>
+    <button data-m="tag" aria-pressed="false">tag navigation</button>
+    <button data-m="map" aria-pressed="false">visual mapping</button>
+    <button data-m="idle" aria-pressed="false">idle</button>
+  </div>
+  <div class="fxwrap">
+  <svg class="fx" id="fx" data-mode="gps" viewBox="0 0 760 330" role="img" aria-label="Seven sensor sources pass through the covariance gate; depending on the navigation mode, each is admitted to the local EKF, the global EKF, both, or blocked. Both filters feed Nav2.">
+    <g class="dg">
+      <text class="s" x="90" y="18" text-anchor="middle">sources</text>
+      <text class="s" x="230" y="18" text-anchor="middle">gate</text>
+      <text class="s" x="505" y="18" text-anchor="middle">filters</text>
+      {sources.map((src, i) => (
+        <g>
+          <rect class="box" x="10" y={SY(i) - 16} width="160" height="32" rx="7" />
+          <text x="20" y={SY(i) - 1}>{src.t}</text>
+          <text class="s" x="20" y={SY(i) + 12}>{src.s}</text>
+          <line x1="170" x2="210" y1={SY(i)} y2={SY(i)} stroke="var(--muted)" stroke-width="1.5" />
+        </g>
+      ))}
+      {sources.map((src, i) => src.local.length ? <path class={cls(src.local)} d={curve(SY(i), localIn[i])} /> : null)}
+      {sources.map((src, i) => <path class={cls(src.global)} d={curve(SY(i), globalIn[i])} />)}
+      <rect class="gband" x="210" y="28" width="40" height="292" rx="6" />
+      <text x="230" y="174" text-anchor="middle" transform="rotate(-90 230 174)">covariance gate</text>
+      {sources.map((src, i) => <g class={'x ' + blocked(src)}><line x1={252} y1={SY(i) - 5} x2={262} y2={SY(i) + 5} stroke="var(--warn)" stroke-width="2" /><line x1={252} y1={SY(i) + 5} x2={262} y2={SY(i) - 5} stroke="var(--warn)" stroke-width="2" /></g>)}
+      <rect class="box" x="430" y="44" width="150" height="96" rx="9" style="stroke:var(--accent2)" />
+      <text x="505" y="86" text-anchor="middle">local EKF</text><text class="s" x="505" y="104" text-anchor="middle">odom frame · smooth</text>
+      <rect class="box" x="430" y="180" width="150" height="140" rx="9" style="stroke:var(--accent2)" />
+      <text x="505" y="244" text-anchor="middle">global EKF</text><text class="s" x="505" y="262" text-anchor="middle">map frame · anchored</text>
+      <path class="flow" d="M580,92 C610,92 610,150 640,150" />
+      <path class="flow" d="M580,250 C610,250 610,190 640,190" />
+      <rect class="box" x="640" y="130" width="110" height="80" rx="9" />
+      <text x="695" y="166" text-anchor="middle">Nav2</text><text class="s" x="695" y="184" text-anchor="middle">control · route</text>
+    </g>
+  </svg>
+  </div>
+  <div class="cap" id="fxCap">Outdoors with RTK. GPS position and the GPS-aided heading are admitted only after the map origin is set and the GPS gate passes. Wheels, IMU and visual odometry flow throughout.</div>
+</figure>
+
+<h2>Before → after</h2>
+<p>When I took this over, sensors were effectively switched <em>on or off</em>: either a measurement went into the filter or it didn't, with no notion of how much to believe it. I rebuilt it around the filter's own maths, uncertainty:</p>
+<table class="who-decides mono">
+  <tr><th></th><th>before</th><th>now</th></tr>
+  <tr><td>trusting a sensor</td><td>on / off</td><td>weighted by its covariance, admitted by quality gates</td></tr>
+  <tr><td>health checks</td><td>none</td><td>live position and heading uncertainty, with a stop limit</td></tr>
+  <tr><td>map origin</td><td>could be set from a bad fix</td><td>set only from an averaged, steady, quality-checked fix</td></tr>
+  <tr><td>map orientation</td><td>could start rotated</td><td>origin and heading set separately; heading only from a trusted source</td></tr>
+  <tr><td>parked with weak GPS</td><td>position wandered</td><td>GPS blocked unless heading quality or real motion vouches for it</td></tr>
+  <tr><td>bring-up</td><td>an operator waited, then set the origin</td><td>automatic checks that retry until conditions are good</td></tr>
+</table>
+
+<div class="stats mono">
+  <div class="stat"><b>8.5° → 3°</b><small>reported heading uncertainty, outdoors</small></div>
+  <div class="stat"><b>~15 cm</b><small>accuracy with an RTK fix (receiver-reported)</small></div>
+  <div class="stat"><b>~2 min</b><small>GPS outage ridden through without breaching the uncertainty limit</small></div>
+</div>
+
+<h2>Two filters, two jobs</h2>
+<table class="who-decides mono">
+  <tr><th></th><th>local EKF</th><th>global EKF</th></tr>
+  <tr><td>frame</td><td>odom</td><td>map</td></tr>
+  <tr><td>anchored by</td><td>nothing: relative motion only</td><td>RTK GPS, tags or the visual map</td></tr>
+  <tr><td>behaviour</td><td>smooth, never jumps</td><td>corrects drift, may step</td></tr>
+  <tr><td>used for</td><td>control and obstacle maps</td><td>following the route</td></tr>
+</table>
+<p style="margin-top:12px">Both filters run <strong>one configuration for every mode</strong>. Every possible input is declared up front, and the gate decides which ones actually flow. Switching from GPS to tags to mapping never reloads a filter, which removed a whole class of mode-switch failures.</p>
+
+<h2>Never the same sensor twice</h2>
+<p>A filter assumes its inputs are independent. Feed it one sensor through two paths and it double-counts that sensor and becomes overconfident. Every source here is independent by design:</p>
+<div class="why">
+  <div><b>Two IMUs, two jobs</b><span>The camera's IMU checks the wheels for slip and feeds the local turn rate. A separate IMU drives the GPS-aided heading. The heading filter never repeats the camera IMU.</span></div>
+  <div><b>Pure visual odometry</b><span>The camera's internal IMU fusion is switched off, so its motion estimate doesn't secretly contain the same IMU the filter already has.</span></div>
+  <div><b>Wheels give speed, not turn</b><span>Wheel-derived turn rate is unreliable because tyres scrub sideways in turns. The filters take only forward speed from the wheels; turn comes from better sensors.</span></div>
+  <div><b>Prediction can't outrun the vehicle</b><span>The motion model uses the final, safety-checked drive command and the vehicle's acceleration limits. If the collision layer stops the vehicle, the filter doesn't predict motion.</span></div>
+</div>
+
+<h2>The rules at the gate</h2>
+<div class="why">
+  <div><b>The mode decides the sources</b><span>GPS navigation, tag navigation, visual mapping and idle each admit a different set. On every switch, the filter is re-seeded from that mode's own pose source.</span></div>
+  <div><b>GPS needs someone to vouch for it</b><span>Position is admitted when the dual-antenna heading quality is good, <em>or</em> Doppler says the vehicle is really moving. Blocked only when both fail. <a href="../../../findings/trust-gps-heading/">Try the gate →</a></span></div>
+  <div><b>Presence is not validity</b><span>Before it initialises, the heading source publishes a heading of zero with a huge uncertainty. That message exists, but it is not a heading. The gate checks the uncertainty, not the arrival, or the map would start out facing east.</span></div>
+  <div><b>Drive loose, define tight</b><span>The vehicle can drive on a fairly loose heading, because the filter keeps correcting it. The map origin is defined once and used by every mission at the site, so it gets a far stricter test.</span></div>
+</div>
+
+<h3 style="margin:24px 0 8px;font-size:17px">Fixing the map origin</h3>
+<figure class="figure">
+  <svg viewBox="0 0 760 140" role="img" aria-label="Five checks in order: heading settled, enough fixes, worst fix good, holding still, then the origin is fixed from the averaged position and GPS is armed">
+    <g class="rc">
+      <line x1="76" x2="684" y1="30" y2="30" stroke="var(--line)" stroke-width="3" stroke-linecap="round" />
+      <line class="prog" x1="76" x2="684" y1="30" y2="30" />
+      {datum.map((d, i) => (
+        <g>
+          <circle cx={76 + i * 152} cy="30" r="9" fill="var(--panel)" stroke="var(--line)" stroke-width="2" />
+          <rect class="step" x={8 + i * 152} y="54" width="136" height="60" rx="8" />
+          <rect class="hl" x={8 + i * 152} y="54" width="136" height="60" rx="8" style={`animation-delay:${i * 2}s;animation-duration:10s`} />
+          <text x={76 + i * 152} y="78" text-anchor="middle">{d.t}</text>
+          <text class="s" x={76 + i * 152} y="98" text-anchor="middle">{d.s}</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <div class="cap">The origin is fixed only after all four checks pass, from the average of the window, never a single fix. One bad sample anywhere in the window is a reason to wait. If a check fails, it retries a moment later, keeps GPS out of the filter, and tells the operator which check is failing. This replaced a manual wait at every bring-up.</div>
+</figure>
+<p><strong>Origin, not orientation.</strong> The origin is set with no heading of its own. Heading is seeded separately, and only from a GPS-aided heading the gate trusts. Separating the two is what stopped the map from occasionally starting rotated.</p>
+
+<h2>Honest uncertainty</h2>
+<p>A filter's process noise says how fast it should lose confidence between measurements. Too high, and it can never hold a tight heading. Zero, and it never loses confidence at all, including when it should:</p>
+<figure class="chart">
+  <h4>Reported heading uncertainty, with a GPS heading outage</h4>
+  <div class="sub">Simulated illustration (degrees, standard deviation). The shaded band is a GPS heading outage. The 8.5° and 3° levels are what I measured on the vehicle.</div>
+  <div class="legend mono"><span><i style="background:var(--c-before)"></i>default tuning</span><span><i style="background:var(--c-after)"></i>my tuning</span><span><i style="background:var(--muted)"></i>zero process noise</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Default tuning sits near 8.5 degrees and shoots up in the outage; tuned sits near 3 degrees and grows steadily in the outage; zero process noise stays flat near 1 degree even in the outage">
+    <rect x={X1(OUT0)} y={T} width={X1(OUT1) - X1(OUT0)} height={H - T - B} fill="var(--warn)" opacity="0.07" />
+    <text x={(X1(OUT0) + X1(OUT1)) / 2} y={T + 12} text-anchor="middle">GPS heading lost</text>
+    {[0, 5, 10, 15, 20].map((v) => <g><line x1={L} x2={W - R} y1={Y1(v)} y2={Y1(v)} stroke="var(--grid)" /><text x={L - 8} y={Y1(v) + 4} text-anchor="end">{v}°</text></g>)}
+    {[0, 30, 60, 90, 120].map((t) => <text x={X1(t)} y={H - 8} text-anchor="middle">{t}s</text>)}
+    <path d={path1(yawZero)} fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 5" />
+    <path d={path1(yawDefault)} fill="none" stroke="var(--c-before)" stroke-width="2" stroke-linejoin="round" />
+    <path d={path1(yawTuned)} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    <text x={X1(80)} y={Y1(1.1) - 6} text-anchor="middle">zero noise: looks great, lies</text>
+    {ts.filter((_, i) => i % 4 === 0).map((t) => { const i = t * 2; return <rect class="hit" x={X1(t) - 5} y={T} width="10" height={H - T - B} data-tip={`${t}s · default ${yawDefault[i].toFixed(1)}° · mine ${yawTuned[i].toFixed(1)}° · zero ${yawZero[i].toFixed(1)}°`} />; })}
+  </svg>
+</figure>
+<p>With default tuning, confidence drained so fast between heading updates that the reported uncertainty sat near 8.5° however good the GPS heading was. I lowered it until the heading held at about 3°, but deliberately not to zero: during an outage the uncertainty must still grow, so everything downstream knows the filter is dead-reckoning. <strong>A filter that never loses confidence is lying.</strong></p>
+
+<figure class="chart">
+  <h4>Riding through a GPS outage</h4>
+  <div class="sub">Simulated illustration, relative scale. The global filter's reported position uncertainty grows while GPS is out, and the outage ends before it reaches the stop limit.</div>
+  <div class="legend mono"><span><i style="background:var(--c-after)"></i>reported position uncertainty</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Position uncertainty is flat with GPS, rises steadily for about two minutes of outage, passes the warning line, stays under the stop line, and drops when GPS returns">
+    <rect x={X2(G0)} y={T} width={X2(G1) - X2(G0)} height={H - T - B} fill="var(--warn)" opacity="0.07" />
+    <text x={(X2(G0) + X2(G1)) / 2} y={T + 12} text-anchor="middle">GPS out · ~2 min</text>
+    <line x1={L} x2={W - R} y1={Y2(WARN)} y2={Y2(WARN)} stroke="var(--muted)" stroke-dasharray="4 4" />
+    <text x={L + 4} y={Y2(WARN) - 5}>warn</text>
+    <line x1={L} x2={W - R} y1={Y2(STOP)} y2={Y2(STOP)} stroke="var(--warn)" stroke-dasharray="4 4" />
+    <text x={L + 4} y={Y2(STOP) - 5}>stop limit</text>
+    <line x1={L} x2={W - R} y1={Y2(0)} y2={Y2(0)} stroke="var(--grid)" />
+    {[0, 60, 120, 180].map((t) => <text x={X2(t)} y={H - 8} text-anchor="middle">{t}s</text>)}
+    <path d={path2} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    <text x={X2(G1) + 6} y={Y2(0.2)}>GPS back</text>
+    {t2.filter((t) => t % 5 === 0).map((t) => <rect class="hit" x={X2(t) - 5} y={T} width="10" height={H - T - B} data-tip={`${t}s · uncertainty ${(pos[t] / STOP * 100).toFixed(0)}% of stop limit`} />)}
+  </svg>
+</figure>
+
+<h2>Uncertainty the robot acts on</h2>
+<p>Honest uncertainty is only useful if something reads it. A diagnostics node watches the global filter's reported position and heading uncertainty, plus sudden jumps, and feeds a recovery layer that can pause the mission:</p>
+<figure class="figure">
+  <svg viewBox="0 0 760 120" role="img" aria-label="Global EKF uncertainty goes to diagnostics, which grade it OK, warn or error; recovery finds the root cause; the state machine pauses, fixes and resumes">
+    <g class="dg">
+      {[['global EKF', 'position + heading σ'], ['diagnostics', 'ok · warn · error'], ['recovery', 'find the root cause'], ['state machine', 'pause · fix · resume']].map(([t, s], i) => (
+        <g>
+          <rect class="box" x={10 + i * 190} y="30" width="160" height="56" rx="8" style={i === 0 ? 'stroke:var(--accent2)' : ''} />
+          <text x={90 + i * 190} y="54" text-anchor="middle">{t}</text>
+          <text class="s" x={90 + i * 190} y="72" text-anchor="middle">{s}</text>
+          {i < 3 ? <path class="flow" d={`M${170 + i * 190},58 H${200 + i * 190}`} /> : null}
+        </g>
+      ))}
+      <text class="s" x="380" y="110" text-anchor="middle">only the global filter is graded: local drift is expected and harmless</text>
+    </g>
+  </svg>
+</figure>
+<div class="why">
+  <div><b>Judge the consequence, not the cause</b><span>A GPS fault on its own is only a warning while the global filter is still within its limits. The vehicle stops for lost localization, not for a lost sensor it can ride through.</span></div>
+  <div><b>Fix the sensor before the filter</b><span>When the filter degrades, recovery looks for a faulty sensor first, restarts it, and re-seeds the filter only after the sensor has healed.</span></div>
+  <div><b>Don't trust a fresh filter</b><span>Right after re-seeding, a filter reports low uncertainty even if the fault is still there. Recovery waits before declaring it healthy.</span></div>
+  <div><b>Fast to alarm, slow to clear</b><span>A worse grade applies instantly; a better one only after it has held. Flicker can't resume a mission.</span></div>
+</div>
+
+<h2>Field fixes</h2>
+<p>Each rule above exists because of something that went wrong on the vehicle:</p>
+<ul>
+<li><strong>The map sometimes started rotated:</strong> the origin is now set without a heading, and heading comes only from a trusted source.</li>
+<li><strong>The origin was occasionally set on a bad fix:</strong> it now needs a full window of steady, quality-checked fixes and uses their average.</li>
+<li><strong>Position wandered while parked:</strong> GPS is admitted only when heading quality or real motion vouches for it.</li>
+<li><strong>A just-started heading source could seed the filter facing east:</strong> the gate checks uncertainty, not arrival.</li>
+<li><strong>Heading uncertainty stuck near 8.5°:</strong> process noise retuned, but kept above zero so outages stay visible.</li>
+</ul>
+
+<h2>What I learned</h2>
+<ul>
+<li><strong>Most localization failures are trust failures.</strong> The filter maths was rarely the problem; what got into the filter was.</li>
+<li><strong>Presence is not validity.</strong> Check how certain a message is, not just that it arrived.</li>
+<li><strong>The worst sample decides, not the average.</strong> One bad fix in the window is enough reason to wait.</li>
+<li><strong>Honest uncertainty is a feature.</strong> Tune for a number the rest of the system can act on, not for the smallest number.</li>
+</ul>
+
+<script is:inline>
+(function(){
+  var fx=document.getElementById('fx'), cap=document.getElementById('fxCap'), btns=document.querySelectorAll('#modes button');
+  var text={
+    gps:'Outdoors with RTK. GPS position and the GPS-aided heading are admitted only after the map origin is set and the GPS gate passes. Wheels, IMU and visual odometry flow throughout.',
+    tag:'Indoors on markers. Tag poses anchor the global filter, and GPS is shut out entirely, so a weak indoor fix can never drag the map.',
+    map:'Building an indoor map. The visual map pose anchors the global filter in place of GPS or tags.',
+    idle:'Parked or between jobs. Only relative sources flow. Nothing anchors the map, so its drift is expected, and recovery deliberately ignores it.'
+  };
+  btns.forEach(function(b){ b.addEventListener('click', function(){
+    var m=b.getAttribute('data-m'); fx.setAttribute('data-mode', m); cap.textContent=text[m];
+    btns.forEach(function(o){ o.setAttribute('aria-pressed', o===b ? 'true' : 'false'); });
+  }); });
+})();
+</script>
+</Detail>
