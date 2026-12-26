@@ -45,13 +45,21 @@ import BarCompare from '../../../components/BarCompare.astro';
 </figure>
 
 <BarCompare
-  title="Adapting the terrain model to Indian sites"
-  sub="Mean IoU on the India site test set (%). Original model trained on US off-road data; adapted model retrained with a self-built site dataset."
-  beforeName="Original" afterName="Site-adapted" unit="" max={100}
+  title="What keeps the vehicle safe: adapting the model to Indian sites"
+  sub="India site test set (%). Original model trained on US off-road data; site-adapted model retrained with a self-built site dataset."
+  beforeName="Original" afterName="Site-adapted" unit="%" max={100}
   rows={[
-    { label: 'Mean (mIoU)', before: 19.2, after: 48.4 },
+    { label: 'Obstacle (lethal) IoU', before: 69.4, after: 92.7 },
+    { label: 'Pixel accuracy', before: 65.0, after: 88.9 },
   ]}
 />
+
+<div class="stats mono">
+  <div class="stat"><b>97.9%</b><small>obstacle recall (US benchmark): it almost never misses an obstacle</small></div>
+  <div class="stat"><b>0.3% / 0.1%</b><small>pixels marked UNKNOWN on India, day / night: confident on new terrain</small></div>
+  <div class="stat"><b>no forgetting</b><small>US benchmark held at ~81 mIoU after adaptation</small></div>
+</div>
+<p class="cap" style="color:var(--muted);font-size:13px;margin-top:8px">Texture classes (grass, soft ground, rough) only shade the traversal cost; what keeps the vehicle safe is the obstacle class and the unknown gate. The 7-class mean (19 → 48 mIoU) is pulled down by a class with almost no test labels (bush). India test set: 43 frames, so treat these numbers as directional.</p>
 
 <h2>What I built</h2>
 <ul>

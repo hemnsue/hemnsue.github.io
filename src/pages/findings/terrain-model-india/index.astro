@@ -29,12 +29,13 @@ const cell = (c, r) => (c > 2 && c < 7 && r > 1 ? 'road' : r < 2 ? 'sky' : 'grou
 </figure>
 
 <BarCompare
-  title="Accuracy on each domain (mIoU)"
-  sub="India site test set vs the original US benchmark. The US score barely moves: no forgetting."
+  title="Before and after adaptation (%)"
+  sub="India site: pixel accuracy and the safety-critical obstacle class. US benchmark (mIoU) barely moves: no forgetting."
   beforeName="Original" afterName="Site-adapted" max={100}
   rows={[
-    { label: 'India site', before: 19.2, after: 48.4 },
-    { label: 'US benchmark', before: 80.9, after: 80.6 },
+    { label: 'India · pixel accuracy', before: 65.0, after: 88.9 },
+    { label: 'India · obstacle IoU', before: 69.4, after: 92.7 },
+    { label: 'US benchmark · mIoU', before: 80.9, after: 80.6 },
   ]}
 />
 
@@ -48,6 +49,7 @@ const cell = (c, r) => (c > 2 && c < 7 && r > 1 ? 'road' : r < 2 ? 'sky' : 'grou
 <ul>
 <li>A few hundred well-chosen frames from the deployment site beat thousands from somewhere else.</li>
 <li>Pick checkpoints on the class that matters for safety, not the average; a rare class can swing the mean more than real progress does.</li>
+<li>Measure what matters for safety. The 7-class mean (19 → 48 mIoU) is dragged down by bush, which barely appears in the test set; the obstacle class and pixel accuracy tell the real story.</li>
 <li>Small test sets give directional numbers, not precise ones. Say so.</li>
 </ul>
 </Detail>

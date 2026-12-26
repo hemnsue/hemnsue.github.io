@@ -2,7 +2,7 @@
 export const work = [
   { slug: 'perception', tag: 'perception', title: 'GPU perception on Jetson',
     summary: 'Terrain segmentation, stereo geometry and object tracking, fused into navigation costmaps.',
-    metric: '12.6-14.5 Hz · site accuracy 19 → 48 mIoU' },
+    metric: '12.6-14.5 Hz · obstacle IoU 69 → 93%' },
   { slug: 'recovery', tag: 'reliability', title: 'Fault diagnosis & recovery',
     summary: 'Finds the failed subsystem, stops safely, recovers only what broke, resumes.',
     metric: 'interventions 30-45 → 0-2 / hr' },
@@ -41,7 +41,7 @@ export const findings = [
     metric: '1.7 → 17.6 Hz' },
   { slug: 'terrain-model-india', tag: 'from: perception', title: 'Teaching a terrain model about India',
     summary: 'Domain adaptation with a small site dataset, without forgetting what it already knew.',
-    metric: '19 → 48 mIoU' },
+    metric: 'pixel accuracy 65 → 89%' },
   { slug: 'night-time-stereo', tag: 'from: perception', title: 'Night-time stereo lies',
     summary: 'High-gain low-light depth noise, phantom obstacles, and how to stop them causing stops.',
     metric: 'field finding' },
