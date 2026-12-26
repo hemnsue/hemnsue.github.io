@@ -230,3 +230,22 @@ a.mod .thumb + .wip { top:14px; right:14px; background:var(--panel); }
 .vr .car { animation: vrcar 6s linear infinite; }
 @keyframes vrcar { from { transform:translateY(-10px) scale(.7) } to { transform:translateY(40px) scale(1.1) } }
 @media (prefers-reduced-motion: reduce) { .dr *, .md *, .vr * { animation:none !important; } }
+
+/* perception deep-dive diagrams */
+.why { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin:18px 0 6px; }
+.why div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+.why b { display:block; font-size:15px; margin-bottom:4px; }
+.why span { color:var(--muted); font-size:14px; }
+.sv .ray { stroke:var(--accent2); stroke-width:1.5; stroke-dasharray:4 5; animation: ppflow 1.4s linear infinite; }
+.sv .miss { stroke:var(--warn); stroke-width:1.5; stroke-dasharray:4 5; animation: ppflow 1.4s linear infinite; }
+.sv .hit { fill:var(--accent2); }
+.sv .ground { fill:none; stroke:var(--muted); stroke-width:2.5; }
+.sv .plane { fill:none; stroke:var(--accent); stroke-width:2; stroke-dasharray:8 6; }
+.sv .blink { animation: nsflick 1.6s steps(2) infinite; }
+.sv text { fill:var(--ink); font:12px "JetBrains Mono", Menlo, monospace; }
+.sv .s { fill:var(--muted); font-size:11px; }
+.who-decides { width:100%; border-collapse:collapse; margin-top:14px; font-size:14px; }
+.who-decides th, .who-decides td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; }
+.who-decides th { color:var(--muted); font-weight:500; font-size:12px; letter-spacing:.06em; }
+@media (max-width: 820px) { .why { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion: reduce) { .sv * { animation:none !important; } }

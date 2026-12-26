@@ -61,6 +61,92 @@ import BarCompare from '../../../components/BarCompare.astro';
 </div>
 <p class="cap" style="color:var(--muted);font-size:13px;margin-top:8px">Texture classes (grass, soft ground, rough) only shade the traversal cost; what keeps the vehicle safe is the obstacle class and the unknown gate. The 7-class mean (19 → 48 mIoU) is pulled down by a class with almost no test labels (bush). India test set: 43 frames, so treat these numbers as directional.</p>
 
+<h2>Why SegFormer</h2>
+<p>Telling water and mud from solid ground is an <em>appearance</em> question, so the terrain layer has to be a per-pixel semantic segmentation model, not a detector. Among segmentation models, SegFormer-B0 fit the vehicle best:</p>
+<div class="why">
+  <div><b>Small and fast on the edge</b><span>A few million parameters. As a TensorRT FP16 engine it takes about 7 ms of GPU time, leaving room for object detection on the same Jetson.</span></div>
+  <div><b>Global context</b><span>Its transformer encoder sees the whole image, which helps with large, uniform terrain regions where local texture alone is ambiguous.</span></div>
+  <div><b>Clean deployment</b><span>A simple MLP decoder and no fixed positional encodings: it exported to ONNX and TensorRT with identical predictions.</span></div>
+  <div><b>Confidence you can use</b><span>Per-pixel probabilities feed an UNKNOWN gate: when the model has no real opinion, the pixel is marked unknown instead of getting a made-up cost.</span></div>
+</div>
+
+<h2>How stereo depth works, and where it fails</h2>
+<figure class="figure">
+  <svg viewBox="0 64 760 126" role="img" aria-label="Stereo: two cameras see a point at slightly different positions; the shift (disparity) gives depth, and error grows with distance">
+    <g class="sv">
+      <rect x="30" y="80" width="26" height="18" rx="3" fill="var(--panel)" stroke="var(--accent)" stroke-width="2" />
+      <rect x="30" y="118" width="26" height="18" rx="3" fill="var(--panel)" stroke="var(--accent)" stroke-width="2" />
+      <text class="s" x="22" y="160">baseline B</text>
+      <line class="ray" x1="56" y1="89" x2="330" y2="108" /><line class="ray" x1="56" y1="127" x2="330" y2="108" />
+      <circle class="hit" cx="330" cy="108" r="5" />
+      <text x="342" y="104">depth = f · B / disparity</text>
+      <text class="s" x="342" y="122">a far point barely shifts between the two images,</text>
+      <text class="s" x="342" y="138">so depth error grows quickly with distance</text>
+      <text class="s" x="342" y="164">no texture to match (blank wall, glare)</text>
+      <text class="s" x="342" y="180">→ no depth at all</text>
+    </g>
+  </svg>
+  <div class="cap">Stereo depth is reliable out to roughly 8 m on this vehicle. Two consequences shape everything below: height needs a good ground reference, and "no depth" is itself information.</div>
+</figure>
+
+<h2>Measuring height on slopes</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 200" role="img" aria-label="Side view: vehicle on a ramp; a plane fitted to the visible ground follows the slope; a rock is measured as height above that plane">
+    <g class="sv">
+      <path class="ground" d="M20,180 L260,180 L700,90" />
+      <path class="plane" d="M250,176 L720,80" />
+      <g transform="translate(300,166) rotate(-11.5)"><rect x="-30" y="-22" width="60" height="22" rx="4" fill="var(--accent)" /><rect x="22" y="-38" width="8" height="16" fill="var(--accent)" /></g>
+      <path d="M520,135 l14,-26 l18,-4 l10,22 z" fill="var(--warn)" />
+      <line x1="540" y1="132" x2="540" y2="106" stroke="var(--ink)" stroke-width="1.5" />
+      <text x="586" y="150">h = height above plane</text>
+      <text class="s" x="460" y="80">ground plane, fitted every frame</text>
+      <text class="s" x="30" y="40">only pixels the model labels as ground</text>
+      <text class="s" x="30" y="56">(road, grass, soft, rough) define the plane</text>
+      <text class="s" x="30" y="72">→ it follows the real slope, not a fixed level</text>
+    </g>
+  </svg>
+  <div class="cap">Height is measured against a plane fitted to the ground that is actually there, every frame. That cancels camera tilt, vibration and real slopes, so a ramp reads as drivable while a rock on it still stands out. Small stones get a graded cost so the controller steers around them; anything taller than the vehicle's ground clearance is lethal. The IMU only sanity-checks the fit; using it as the reference would make every ramp look like a wall.</div>
+</figure>
+
+<h2>Negative obstacles: when depth returns nothing</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 210" role="img" aria-label="Side view: rays toward normal ground return depth; rays into a ditch return nothing, so the system marks the expected ground position as a hazard">
+    <g class="sv">
+      <path class="ground" d="M20,170 L400,170 L420,205 L560,205 L580,170 L740,170" />
+      <path class="plane" d="M400,170 L580,170" />
+      <rect x="40" y="130" width="64" height="26" rx="5" fill="var(--accent)" /><rect x="96" y="112" width="10" height="18" fill="var(--accent)" />
+      <line class="ray" x1="106" y1="118" x2="250" y2="170" /><circle class="hit" cx="250" cy="170" r="4" />
+      <line class="ray" x1="106" y1="118" x2="360" y2="170" /><circle class="hit" cx="360" cy="170" r="4" />
+      <line class="miss" x1="106" y1="118" x2="470" y2="170" />
+      <line class="miss" x1="106" y1="118" x2="540" y2="170" />
+      <g class="blink"><text x="456" y="160" style="fill:var(--warn)">✕</text><text x="526" y="160" style="fill:var(--warn)">✕</text></g>
+      <text class="s" x="400" y="40">the fitted plane predicts ground here,</text>
+      <text class="s" x="400" y="56">but stereo returns nothing →</text>
+      <text x="400" y="76" style="fill:var(--warn)">"expected ground is missing" = ditch</text>
+      <text class="s" x="150" y="196">depth returned ✓</text>
+    </g>
+  </svg>
+  <div class="cap">A ditch rarely shows up as "a point below the ground": at a grazing angle stereo usually gets nothing back. So I ray-cast the fitted ground plane, find where depth is missing but ground was expected, group those gaps into regions, check their size against what the wheels can bridge, and mark them as hazards at the expected ground position.</div>
+</figure>
+
+<h2>Water vs ground: who decides</h2>
+<p>Appearance and depth answer different questions. A flat empty cement bag is drivable and a full one blocks: that's a height question, so geometry decides. A still puddle looks like flat ground to depth (and wet surfaces can add spurious points): that's an appearance question, so the terrain model decides. Each question goes to the layer that can actually answer it:</p>
+<table class="who-decides mono">
+  <tr><th>question</th><th>decided by</th><th>why</th></tr>
+  <tr><td>is this water, mud or road?</td><td>terrain model</td><td>to depth, a puddle is just flat ground; only appearance can tell</td></tr>
+  <tr><td>is something sticking up?</td><td>geometry</td><td>height above the fitted plane; vegetation and water are exempt</td></tr>
+  <tr><td>is the ground missing (ditch)?</td><td>geometry</td><td>applies to every surface; a water-filled ditch is worse, not better</td></tr>
+  <tr><td>is it a person or vehicle?</td><td>identity (YOLO)</td><td>must never be touched, whatever the surface says</td></tr>
+</table>
+<p style="margin-top:12px">Water and mud get a high but passable cost, so the vehicle slows down through them rather than refusing to move. Water is also kept out of the ground-plane fit, so a reflective puddle can't tilt the reference that every height decision depends on.</p>
+
+<h2>Honest limits</h2>
+<ul>
+<li>Very pale, sun-blown dirt can also return no depth, which looks like a ditch to the absence detector.</li>
+<li>The lip of a drop reads as normal ground right up to the edge; the hazard is marked on the void beyond it.</li>
+<li>A pipe and a rock of the same height look identical to geometry; telling them apart needs identity and policy, which is planned work.</li>
+</ul>
+
 <h2>What I built</h2>
 <ul>
 <li><strong>Terrain:</strong> SegFormer-B0, 7 terrain classes mapped to a graded traversal cost, trained and site-adapted by me.</li>
