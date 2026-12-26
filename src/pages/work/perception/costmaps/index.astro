@@ -74,9 +74,30 @@ const layers = [
 <p>The safe direction is to remember a hazard, not forget it. With ordinary symmetric smoothing, a cell is slow to become a hard block and drops out of it after a single clean frame. Making the filter <strong>direction-dependent</strong> fixes both: rising cost is accepted quickly (it still needs several consistent frames, which rejects noise), and falling cost is resisted, so a one-frame flicker barely dents it and a genuinely cleared obstacle is released a little later. That's the safe trade.</p>
 
 <h2>Remembering what the camera can't see</h2>
+<p>The memory isn't just a timer. How a cell clears depends on whether the camera can still see it:</p>
+<figure class="figure">
+  <svg viewBox="0 0 760 204" role="img" aria-label="In view: an obstacle that leaves is re-observed as clear and its cost falls. Out of view: the cost is held unchanged, then dropped after a timeout.">
+    <g class="dg">
+      <text x="20" y="26">in view · observation-based clearing</text>
+      <line x1="20" y1="80" x2="740" y2="80" stroke="var(--grid)" />
+      <path d="M20,40 H300 C360,40 380,72 460,76 S640,79 740,79" fill="none" stroke="var(--c-after)" stroke-width="2.5" />
+      <line x1="300" y1="34" x2="300" y2="84" stroke="var(--muted)" stroke-dasharray="4 4" />
+      <text class="s" x="476" y="64">camera sees it's clear → cost falls</text>
+      <text class="s" x="306" y="98">obstacle leaves</text>
+      <text x="20" y="122">out of view · held, then a timeout</text>
+      <line x1="20" y1="180" x2="740" y2="180" stroke="var(--grid)" />
+      <path d="M20,140 H520 V180 H740" fill="none" stroke="var(--c-before)" stroke-width="2.5" />
+      <line x1="300" y1="134" x2="300" y2="184" stroke="var(--muted)" stroke-dasharray="4 4" />
+      <text class="s" x="306" y="160">no new evidence → held</text>
+      <text class="s" x="306" y="197">leaves the view</text>
+      <text class="s" x="526" y="172">timeout → dropped</text>
+    </g>
+  </svg>
+  <div class="cap">Top: a cell the camera still sees is re-measured every frame, so a hazard that's really gone fades out because it's observed as clear (that's why "drivable" is written as a real cost, never as empty). Bottom: a cell out of view gets no new evidence, so it's held unchanged and only dropped after a few seconds.</div>
+</figure>
 <ul>
 <li><strong>Blind zone:</strong> the camera can't see the ground right in front of the vehicle, so cells keep their cost for a few seconds after leaving view.</li>
-<li><strong>Static objects stay put:</strong> a person or pole that leaves the camera's view as the vehicle creeps forward is remembered, instead of a cost-free hole opening exactly where the vehicle is about to drive.</li>
+<li><strong>Static objects stay put:</strong> a person or pole that leaves the camera's view as the vehicle creeps forward is remembered, instead of a cost-free hole opening exactly where the vehicle is about to drive. Remembered objects expire by timeout rather than by re-observation, a deliberate trade toward the safe side.</li>
 <li><strong>Moving objects get predicted paths:</strong> people and vehicles in motion are never memorised as trails; their expected path over the next moments is marked instead. That's the one thing terrain and geometry can't provide, since they only see the current instant.</li>
 </ul>
 
