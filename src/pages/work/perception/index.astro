@@ -150,7 +150,7 @@ import BarCompare from '../../../components/BarCompare.astro';
 <ul>
 <li><strong>Glare:</strong> when the sun points into the camera, bright ground saturates to near-white; with no texture to match, stereo returns heavy noise or nothing, which can look like missing ground (a false ditch).</li>
 <li><strong>The last stretch before an edge:</strong> the strip right before a drop is real ground at normal height, so it reads as drivable; the hazard starts where the ground disappears, not at the edge itself.</li>
-<li><strong>Very high drops:</strong> the ground far below an edge is outside the camera's field of view from this mounting, so it can't be measured; only the "ground missing" signal sees it.</li>
+<li><strong>Very high drops:</strong> the ground far below an edge is out of the camera's view, so depth can't tell <em>how deep</em> the drop is. It doesn't need to: the "ground missing" detector marks the area beyond the edge as lethal, and the vehicle stops. (For smaller drops, depth also measures the lower ground directly.)</li>
 <li><strong>Pipe vs rock:</strong> a pipe and a rock of the same height look identical to geometry; telling them apart needs identity and policy, which is planned work.</li>
 </ul>
 
