@@ -1,0 +1,115 @@
+---
+import Detail from '../../../../layouts/Detail.astro';
+// Simulated illustration of one costmap cell: obstacle seen frames 0-15 (one flicker at frame 9), then gone.
+const obs = Array.from({ length: 31 }, (_, f) => (f <= 15 && f !== 9 ? 253 : 10));
+function run(up, down) { let c = 10; return obs.map((o) => (c = c + (o > c ? up : down) * (o - c))); }
+const sym = run(0.35, 0.35), asym = run(0.6, 0.12);
+const W = 640, H = 220, L = 46, R = 18, T = 14, B = 30;
+const X = (f) => L + (f / 30) * (W - L - R), Y = (v) => T + (1 - v / 260) * (H - T - B);
+const path = (s) => s.map((v, f) => `${f ? 'L' : 'M'}${X(f).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+const layers = [
+  ['cost cloud', 'terrain + geometry'], ['object tracks', 'people · vehicles'],
+  ['traversability layer', 'per-cell memory'], ['object layer', 'static + predicted'],
+  ['denoise + inflation', 'safety halo'], ['corridor layer', 'walls around the route'],
+  ['controller (DWB)', 'scores trajectories'], ['collision monitor', 'last line of defence'],
+];
+---
+<Detail section="deepdives" slug="costmaps" facts={["Nav2 costmap layers","DWB","corridor","asymmetric filter"]}>
+<p>Perception only matters if the vehicle acts on it. Everything the cameras see ends up as cost in a grid around the vehicle; the controller then scores possible trajectories against that grid. How cost is written, remembered and bounded decides whether the vehicle drives smoothly, slows down or stops.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 210" role="img" aria-label="Layer stack: cost cloud and object tracks feed the traversability and object layers, then denoise and inflation, the corridor layer, the DWB controller, and the smoother and collision monitor">
+    <g class="dg">
+      {layers.map(([t, s], i) => {
+        const col = i % 4, row = Math.floor(i / 4);
+        const x = 14 + col * 186, y = 30 + row * 100;
+        return (
+          <g>
+            <rect class="box" x={x} y={y} width="160" height="52" rx="8" style={i === 6 ? 'stroke:var(--accent)' : ''} />
+            <text x={x + 80} y={y + 23} text-anchor="middle">{t}</text>
+            <text class="s" x={x + 80} y={y + 40} text-anchor="middle">{s}</text>
+            {col < 3 && <path class="flow" d={`M${x + 160},${y + 26} H${x + 186}`} />}
+          </g>
+        );
+      })}
+      <path class="flow" d="M672,82 C672,106 94,106 94,130" />
+    </g>
+  </svg>
+  <div class="cap">From pixels to wheel commands: perception writes cost, layers remember and bound it, the controller scores trajectories against it, and a collision monitor sits underneath as the last line of defence.</div>
+</figure>
+
+<h2>Two kinds of cost: scoring vs blocking</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 120" role="img" aria-label="Cost ladder from drivable road to lethal obstacle; graded costs only score trajectories, lethal cells block them">
+    <defs><linearGradient id="ladder" x1="0" x2="1"><stop offset="0" stop-color="var(--accent)" /><stop offset="0.6" stop-color="var(--accent2)" /><stop offset="0.86" stop-color="var(--warn)" /><stop offset="1" stop-color="var(--warn)" /></linearGradient></defs>
+    <g class="dg">
+      <rect x="20" y="36" width="720" height="20" rx="4" fill="url(#ladder)" opacity="0.85" />
+      <line x1="640" y1="26" x2="640" y2="66" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4" />
+      {[['road', 30], ['grass', 150], ['soft ground', 250], ['rough', 360], ['bush', 450], ['water', 520], ['unknown', 585], ['obstacle', 690]].map(([n, x]) => <text class="s" x={x} y="80" text-anchor="middle">{n}</text>)}
+      <text x="20" y="20">scores trajectories: steer around, slow down</text>
+      <text x="740" y="20" text-anchor="end" style="fill:var(--warn)">blocks</text>
+      <text class="s" x="20" y="106">nothing is ever 0: "seen and drivable" is different from "never seen"</text>
+    </g>
+  </svg>
+  <div class="cap">Graded terrain cost only changes how trajectories are scored, so the controller prefers road and slows through mud. Only lethal cells block planning and get a safety halo. That line is deliberately set above water and unknown, so they make the vehicle careful without freezing it.</div>
+</figure>
+
+<h2>Fast to believe, slow to forget</h2>
+<figure class="chart">
+  <h4>One costmap cell, as an obstacle appears, flickers once, then leaves</h4>
+  <div class="sub">Simulated illustration. Cost the layer holds for that cell over frames; dashed line = where it becomes a hard block.</div>
+  <div class="legend mono"><span><i style="background:var(--c-before)"></i>Symmetric smoothing</span><span><i style="background:var(--c-after)"></i>Asymmetric (fast up, slow down)</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Asymmetric smoothing reaches the block threshold sooner, barely drops on a one-frame flicker, and lets go of a gone obstacle more slowly">
+    {[0, 100, 200].map((v) => <g><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="var(--grid)" /><text x={L - 8} y={Y(v) + 4} text-anchor="end">{v}</text></g>)}
+    {[0, 10, 20, 30].map((f) => <text x={X(f)} y={H - 10} text-anchor="middle">{f}</text>)}
+    <line x1={L} x2={W - R} y1={Y(250)} y2={Y(250)} stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4" />
+    <text x={W - R} y={Y(250) - 6} text-anchor="end">hard block</text>
+    <text x={X(9)} y={Y(250) - 6} text-anchor="middle">flicker</text>
+    <text x={X(16) + 4} y={Y(30)}>obstacle gone</text>
+    <path d={path(sym)} fill="none" stroke="var(--c-before)" stroke-width="2" stroke-linejoin="round" />
+    <path d={path(asym)} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    {obs.map((_, f) => <rect class="hit" x={X(f) - 8} y={T} width="16" height={H - T - B} data-tip={`frame ${f}: symmetric ${sym[f].toFixed(0)} · asymmetric ${asym[f].toFixed(0)}`} />)}
+  </svg>
+</figure>
+<p>The safe direction is to remember a hazard, not forget it. With ordinary symmetric smoothing, a cell is slow to become a hard block and drops out of it after a single clean frame. Making the filter <strong>direction-dependent</strong> fixes both: rising cost is accepted quickly (it still needs several consistent frames, which rejects noise), and falling cost is resisted, so a one-frame flicker barely dents it and a genuinely cleared obstacle is released a little later. That's the safe trade.</p>
+
+<h2>Remembering what the camera can't see</h2>
+<ul>
+<li><strong>Blind zone:</strong> the camera can't see the ground right in front of the vehicle, so cells keep their cost for a few seconds after leaving view.</li>
+<li><strong>Static objects stay put:</strong> a person or pole that leaves the camera's view as the vehicle creeps forward is remembered, instead of a cost-free hole opening exactly where the vehicle is about to drive.</li>
+<li><strong>Moving objects get predicted paths:</strong> people and vehicles in motion are never memorised as trails; their expected path over the next moments is marked instead. That's the one thing terrain and geometry can't provide, since they only see the current instant.</li>
+</ul>
+
+<h2>The corridor: keeping the controller in its lane</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 190" role="img" aria-label="Top-down corridor: untouched interior around the route, a soft cost ramp, a lethal keep-out band, and the wall; the out-of-path alarm trips at the keep-out edge">
+    <g class="dg">
+      <rect x="20" y="14" width="720" height="24" fill="var(--warn)" opacity="0.55" /><rect x="20" y="152" width="720" height="24" fill="var(--warn)" opacity="0.55" />
+      <rect x="20" y="38" width="720" height="16" fill="var(--warn)" opacity="0.3" /><rect x="20" y="136" width="720" height="16" fill="var(--warn)" opacity="0.3" />
+      <rect x="20" y="54" width="720" height="18" fill="var(--accent2)" opacity="0.18" /><rect x="20" y="118" width="720" height="18" fill="var(--accent2)" opacity="0.18" />
+      <line x1="20" y1="95" x2="740" y2="95" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="8 8" />
+      <text class="s" x="30" y="30">wall</text><text class="s" x="30" y="50">keep-out band (lethal)</text><text class="s" x="30" y="68">soft ramp</text>
+      <text class="s" x="40" y="112">planned route · interior left to the obstacle layers</text>
+      <g transform="translate(560,80)"><rect x="-16" y="-10" width="32" height="20" rx="4" fill="var(--accent)" /></g>
+      <line x1="470" y1="54" x2="740" y2="54" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3" />
+      <text x="736" y="50" text-anchor="end" style="font-size:11px">"out of path" alarm trips here</text>
+    </g>
+  </svg>
+  <div class="cap">The controller plans against the local costmap, so it gets its own tube around the current stretch of route: a soft ramp nudges it toward the middle, and a lethal keep-out band means it can never plan its body into the edge. The "out of path" alarm sits at the same line, so it only fires if the vehicle physically drifts past what was planned, never during normal driving.</div>
+</figure>
+<ul>
+<li><strong>Global corridor:</strong> everything outside the route's tube is lethal for the global planner, so it can't route outside the corridor.</li>
+<li><strong>Local corridor:</strong> only adds cost (it never clears what perception wrote), and covers just the stretch around the vehicle, which keeps it cheap.</li>
+<li><strong>Stable alarm:</strong> the tube is drawn in the smooth local frame, but "out of path" is judged in the GPS-anchored frame, so local drift can't cause false alarms.</li>
+</ul>
+
+<h2>A safety pitfall worth knowing</h2>
+<p>When turning class probabilities into an "expected terrain cost", the obvious formula silently gives obstacle probability a vote, and the more the model suspects an obstacle, the <em>cheaper</em> the ground reads. Renormalising over the terrain classes only, and handling obstacle-ness with its own gate, fixed that inverted safety behaviour.</p>
+
+<h2>What I learned</h2>
+<ul>
+<li><strong>Know which costs block and which only score.</strong> Most of the tuning that matters is deciding what may stop the vehicle, not how strongly things are scored.</li>
+<li><strong>Forgetting is the unsafe direction.</strong> Filters, memories and timeouts should all err toward remembering a hazard.</li>
+<li><strong>Keep alarms independent of what they watch.</strong> Draw in one frame, judge in another, so a wobble in one can't trigger the other.</li>
+</ul>
+</Detail>

@@ -1,6 +1,6 @@
 // Showcase content. Each item becomes a card on the home page and links to its detail page.
 export const work = [
-  { slug: 'perception', tag: 'perception', title: 'GPU perception on Jetson',
+  { slug: 'perception', tag: 'perception', title: 'Perception & traversability',
     summary: 'Terrain segmentation, stereo geometry and object tracking, fused into navigation costmaps.',
     metric: '12.6-14.5 Hz · obstacle IoU 69 → 93%' },
   { slug: 'recovery', tag: 'reliability', title: 'Fault diagnosis & recovery',
@@ -64,4 +64,14 @@ export const path = [
   { when: '2025', what: 'Junior Autonomous Control Engineer · intern before that · coir-beating UGV deployed' },
   { when: '2023 - 2025', what: 'XLR_8 drone team, vice captain & controls lead · AIR 13' },
   { when: '2021 - 2025', what: 'B.Tech, SRM IST · JSAE AI Challenge global rank 8' },
+];
+
+// Deep-dive pages under work/perception/ (not shown as home cards)
+export const deepdives = [
+  { slug: 'geometry', tag: 'perception · deep dive', title: 'Height, holes and water',
+    summary: 'How stereo depth, a fitted ground plane and a missing-ground detector handle slopes, ditches and water.',
+    metric: 'slopes · ditches · water' },
+  { slug: 'costmaps', tag: 'perception · deep dive', title: 'Costmaps: where perception meets control',
+    summary: 'How perception becomes costmap layers that steer, slow and stop the controller, and keep it in its corridor.',
+    metric: 'layers · corridor · controller' },
 ];
