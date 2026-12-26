@@ -49,6 +49,19 @@ const stages = [
   <div class="cap">The node publishes velocity, and the filters fuse that, not its integrated pose. Its covariance is the crucial link: low when driving normally, inflated the moment traction is lost, so the filters lean on visual odometry and the IMU instead.</div>
 </figure>
 
+<h2>Before → after</h2>
+<p>The previous version already scaled its covariance on slip, but it checked itself against the camera's visual odometry, the very sensor wheel odometry is meant to back up:</p>
+<table class="who-decides mono">
+  <tr><th></th><th>previous version</th><th>rebuilt</th></tr>
+  <tr><td>slip checked against</td><td>visual odometry speed</td><td>IMU acceleration: an independent physical measurement</td></tr>
+  <tr><td>camera down or lagging</td><td>slip check switched off: wheels trusted blindly</td><td>still works, the IMU doesn't need the camera</td></tr>
+  <tr><td>in tight turns</td><td>switched off (camera blurs)</td><td>keeps running</td></tr>
+  <tr><td>trust response</td><td>two fixed steps</td><td>continuous curve above a vibration deadband</td></tr>
+  <tr><td>wheel radius, track width</td><td>fixed constants</td><td>learned online, gated and bounded</td></tr>
+  <tr><td>ground type</td><td>one setting everywhere</td><td>indoor and outdoor profiles, switched automatically</td></tr>
+</table>
+<p style="margin-top:12px"><strong>The key change:</strong> a cross-check is only useful if it's independent. When the camera struggled (dark, low texture, a sharp turn) the old check disabled itself, exactly when the wheels most needed checking, and comparing two inputs of the same filter against each other proves little. The IMU measures what the chassis really does, regardless of the camera.</p>
+
 <h2>The kinematics</h2>
 <figure class="figure">
   <svg viewBox="0 0 760 170" role="img" aria-label="Differential drive: left and right wheel speeds give forward speed as their average and turn rate as their difference over the track width">
