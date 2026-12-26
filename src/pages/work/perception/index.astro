@@ -126,7 +126,7 @@ import BarCompare from '../../../components/BarCompare.astro';
       <text class="s" x="150" y="196">depth returned ✓</text>
     </g>
   </svg>
-  <div class="cap">A ditch rarely shows up as "a point below the ground": at a grazing angle stereo usually gets nothing back. So I ray-cast the fitted ground plane, find where depth is missing but ground was expected, group those gaps into regions, check their size against what the wheels can bridge, and mark them as hazards at the expected ground position.</div>
+  <div class="cap">Two detectors cover both cases. If depth comes back <strong>lower</strong> than the fitted ground, that's a measured drop. If depth comes back <strong>empty</strong> where the plane says ground should be, that's the "expected ground is missing" case, and in practice the more important one, since at a grazing angle stereo usually gets nothing back from a ditch. Missing depth arrives as speckle, so the gaps are joined into regions first; each region is then checked: big enough to matter, bounded by real ground, wider than the wheels can bridge, but not so huge that it's just a sensor dropout. Accepted regions are marked as hazards at the expected ground position, on every surface type.</div>
 </figure>
 
 <h2>Water vs ground: who decides</h2>
@@ -138,13 +138,20 @@ import BarCompare from '../../../components/BarCompare.astro';
   <tr><td>is the ground missing (ditch)?</td><td>geometry</td><td>applies to every surface; a water-filled ditch is worse, not better</td></tr>
   <tr><td>is it a person or vehicle?</td><td>identity (YOLO)</td><td>must never be touched, whatever the surface says</td></tr>
 </table>
-<p style="margin-top:12px">Water and mud get a high but passable cost, so the vehicle slows down through them rather than refusing to move. Water is also kept out of the ground-plane fit, so a reflective puddle can't tilt the reference that every height decision depends on.</p>
+<p style="margin-top:12px">Water shows up to stereo in three different ways, and each is handled:</p>
+<ul>
+<li><strong>Looks flat:</strong> still water reads as flat ground, so the terrain model's water label decides. Water and mud get a high but passable cost, so the vehicle slows down rather than refusing to move.</li>
+<li><strong>Spurious points:</strong> wet, shiny surfaces can create fake depth points; no single raw-depth signal is allowed to stop the vehicle on its own.</li>
+<li><strong>No depth at all:</strong> treated like any other missing ground, so it can be flagged as a possible ditch. That's conservative by design: it may pause for a puddle, but it won't drive into a hole.</li>
+</ul>
+<p>Water is also kept out of the ground-plane fit, so a reflective puddle can't tilt the reference that every height decision depends on.</p>
 
 <h2>Honest limits</h2>
 <ul>
-<li>Very pale, sun-blown dirt can also return no depth, which looks like a ditch to the absence detector.</li>
-<li>The lip of a drop reads as normal ground right up to the edge; the hazard is marked on the void beyond it.</li>
-<li>A pipe and a rock of the same height look identical to geometry; telling them apart needs identity and policy, which is planned work.</li>
+<li><strong>Glare:</strong> when the sun points into the camera, bright ground saturates to near-white; with no texture to match, stereo returns heavy noise or nothing, which can look like missing ground (a false ditch).</li>
+<li><strong>The last stretch before an edge:</strong> the strip right before a drop is real ground at normal height, so it reads as drivable; the hazard starts where the ground disappears, not at the edge itself.</li>
+<li><strong>Very high drops:</strong> the ground far below an edge is outside the camera's field of view from this mounting, so it can't be measured; only the "ground missing" signal sees it.</li>
+<li><strong>Pipe vs rock:</strong> a pipe and a rock of the same height look identical to geometry; telling them apart needs identity and policy, which is planned work.</li>
 </ul>
 
 <h2>What I built</h2>
