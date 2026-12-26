@@ -36,14 +36,19 @@ const fixes = [
 <div class="stats mono">
   <div class="stat"><b>15 cm</b><small>localization accuracy</small></div>
   <div class="stat"><b>2 signals</b><small>gate GPS: heading variance + Doppler speed</small></div>
-  <div class="stat"><b>auto</b><small>wheel radius and track width self-calibrate from GPS</small></div>
+  <div class="stat"><b>auto</b><small>wheel radius calibrates from GPS, track width from the IMU</small></div>
+</div>
+
+<h2>Deep dive</h2>
+<div class="grid">
+  <a class="mod" href="wheel-odometry/"><div class="tag mono">localization · deep dive</div><h3>Self-aware wheel odometry</h3><p>Wheel odometry that notices when it's slipping, recalibrates itself, and carries the vehicle through GPS-denied stretches.</p><div class="m mono">slip detection · self-calibration · indoor/outdoor</div><span class="go mono">read →</span></a>
 </div>
 
 <h2>What I built</h2>
 <ul>
 <li><strong>Dual EKF:</strong> a smooth local filter for control and a GPS-anchored global filter for following the route, fusing dual-antenna RTK GNSS, visual odometry, wheel odometry and IMUs.</li>
 <li><strong>GPS quality gating:</strong> GPS only reaches the filter when it can be trusted, which works even at standstill. <a href="../../findings/trust-gps-heading/">How the gate works →</a></li>
-<li><strong>Slip-aware wheel odometry:</strong> compares wheel and IMU acceleration to detect slip, raises its uncertainty when slipping, and recalibrates itself from GPS.</li>
+<li><strong>Slip-aware wheel odometry:</strong> compares wheel and IMU acceleration to detect slip, raises its uncertainty when slipping, and recalibrates itself: wheel radius from GPS speed, track width from the IMU's yaw rate.</li>
 </ul>
 <h2>What I learned</h2>
 <p>Most localization failures are trust failures: a filter accepting a measurement it shouldn't. Deciding <em>when</em> to believe a sensor matters as much as the filter itself.</p>

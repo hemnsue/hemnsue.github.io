@@ -2,14 +2,16 @@
 import Base from './Base.astro';
 import * as data from '../data/showcase.js';
 const { section, slug, facts = [] } = Astro.props;
-const items = data[section];
+const all = data[section];
+const item0 = all.find((i) => i.slug === slug);
+const items = section === 'deepdives' ? all.filter((i) => i.parent === item0.parent) : all;
 const idx = items.findIndex((i) => i.slug === slug);
 const item = items[idx];
 const next = items[(idx + 1) % items.length];
 const base = import.meta.env.BASE_URL;
-const sectionName = { work: 'work', projects: 'projects', findings: 'findings', tools: 'tools', deepdives: 'perception' }[section];
-const dirOf = section === 'deepdives' ? 'work/perception' : section;
-const backHref = section === 'deepdives' ? `${base}work/perception/` : `${base}#${sectionName}`;
+const sectionName = section === 'deepdives' ? item.parent : { work: 'work', projects: 'projects', findings: 'findings', tools: 'tools' }[section];
+const dirOf = section === 'deepdives' ? `work/${item.parent}` : section;
+const backHref = section === 'deepdives' ? `${base}work/${item.parent}/` : `${base}#${sectionName}`;
 ---
 <Base title={`${item.title} · Himanshu Kumar`} description={item.summary}>
   <article class="detail">
@@ -22,7 +24,7 @@ const backHref = section === 'deepdives' ? `${base}work/perception/` : `${base}#
     </div>
     <div class="prose"><slot /></div>
     <div class="next mono">
-      <a href={backHref}>← {section === 'deepdives' ? 'back to perception' : `all ${sectionName}`}</a>
+      <a href={backHref}>← {section === 'deepdives' ? `back to ${item.parent}` : `all ${sectionName}`}</a>
       {next.slug !== slug && <a href={`${base}${dirOf}/${next.slug}/`}>next: {next.title} →</a>}
     </div>
   </article>

@@ -68,13 +68,16 @@ export const path = [
 
 // Deep-dive pages under work/perception/ (not shown as home cards)
 export const deepdives = [
-  { slug: 'geometry', tag: 'perception · deep dive', title: 'Height, holes and water',
+  { slug: 'geometry', parent: 'perception', tag: 'perception · deep dive', title: 'Height, holes and water',
     summary: 'How stereo depth, a fitted ground plane and a missing-ground detector handle slopes, ditches and water.',
     metric: 'slopes · ditches · water' },
-  { slug: 'costmaps', tag: 'perception · deep dive', title: 'Costmaps: where perception meets control',
+  { slug: 'costmaps', parent: 'perception', tag: 'perception · deep dive', title: 'Costmaps: where perception meets control',
     summary: 'How perception becomes costmap layers that steer, slow and stop the controller, and keep it in its corridor.',
     metric: 'layers · corridor · controller' },
-  { slug: 'objects', tag: 'perception · deep dive', title: 'Objects, unknowns and terrain classes',
+  { slug: 'objects', parent: 'perception', tag: 'perception · deep dive', title: 'Objects, unknowns and terrain classes',
     summary: 'What gets tracked and why, how a genuinely unknown object is caught, and why 7 terrain classes beat 4.',
     metric: 'tracking · unknowns · 7 classes' },
+  { slug: 'wheel-odometry', parent: 'localization', tag: 'localization · deep dive', title: 'Self-aware wheel odometry',
+    summary: 'Wheel odometry that notices when it is slipping, recalibrates itself, and carries the vehicle through GPS-denied stretches.',
+    metric: 'slip detection · self-calibration · indoor/outdoor' },
 ];

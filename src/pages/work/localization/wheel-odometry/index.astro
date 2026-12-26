@@ -1,0 +1,156 @@
+---
+import Detail from '../../../../layouts/Detail.astro';
+// ---- Simulated illustration data (not vehicle logs) ----
+const N = 60;
+const noise = (i, s) => 0.08 * Math.sin(i * 1.7 + s) + 0.05 * Math.sin(i * 3.1 + 2 * s);
+const imuA = Array.from({ length: N }, (_, i) => (i < 10 ? 0.35 : i > 50 ? -0.3 : 0) + noise(i, 0.3));
+const wheelA = imuA.map((a, i) => a + noise(i, 1.9) + (i >= 28 && i <= 32 ? 1.9 : 0) + (i >= 44 && i <= 46 ? -1.5 : 0));
+const LOW = 0.5, HIGH = 1.5, MAXC = 100;
+const cov = wheelA.map((w, i) => { const d = Math.abs(w - imuA[i]); const c = Math.min(Math.max(d, LOW), HIGH) - LOW; return 0.5 + (MAXC / ((HIGH - LOW) ** 2)) * c * c; });
+const W = 640, H = 170, L = 44, R = 16, T = 12, B = 26;
+const X = (i) => L + (i / (N - 1)) * (W - L - R);
+const Ya = (v) => T + (1 - (v + 2) / 4.4) * (H - T - B);
+const Yc = (v) => T + (1 - v / 105) * (H - T - B);
+const line = (arr, Y) => arr.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+// covariance curves for the two environment profiles (shape only)
+const curve = (lo, hi) => Array.from({ length: 101 }, (_, k) => { const d = (k / 100) * 2.2; const c = Math.min(Math.max(d, lo), hi) - lo; return [d, (MAXC / ((hi - lo) ** 2)) * c * c]; });
+const indoor = curve(0.66, 1.15), outdoor = curve(0.88, 1.83);
+const Xd = (d) => L + (d / 2.2) * (W - L - R);
+const pcurve = (pts) => pts.map(([d, c], i) => `${i ? 'L' : 'M'}${Xd(d).toFixed(1)},${Yc(c).toFixed(1)}`).join(' ');
+const stages = [
+  { t: 'outdoor', s: 'RTK good · calibrating' },
+  { t: 'threshold', s: 'GPS lost · gate closes' },
+  { t: 'indoor', s: 'locked R, B · VIO + IMU' },
+  { t: 'exit', s: 'GPS back · re-anchor' },
+];
+---
+<Detail section="deepdives" slug="wheel-odometry" facts={["CAN wheel RPM","ZED IMU","RTK GPS","dual EKF"]}>
+<p>Plain wheel odometry is cheap and smooth, but it lies whenever a wheel slips, and it drifts as tyres wear or the payload changes. I rebuilt it into a <strong>self-aware</strong> odometry source: it notices when it can't be trusted, tells the filters so through its covariance, and recalibrates its own geometry whenever GPS is good enough to learn from.</p>
+
+<figure class="figure">
+  <svg viewBox="0 0 760 210" role="img" aria-label="Wheel RPM, IMU and GPS velocity feed the smart wheel odometry node, which publishes velocity with a dynamic covariance into the local EKF, then the global EKF">
+    <g class="dg">
+      {[['wheel RPM', 'CAN bus'], ['IMU', 'accel · yaw rate'], ['GPS velocity', 'filtered']].map(([t, s], i) => (
+        <g><rect class="box" x="10" y={18 + i * 62} width="130" height="46" rx="8" /><text x="75" y={38 + i * 62} text-anchor="middle">{t}</text><text class="s" x="75" y={54 + i * 62} text-anchor="middle">{s}</text>
+        <path class="flow" d={`M140,${41 + i * 62} C170,${41 + i * 62} 170,103 200,103`} /></g>
+      ))}
+      <rect class="box" x="200" y="40" width="190" height="126" rx="10" style="stroke:var(--accent)" />
+      <text x="295" y="64" text-anchor="middle">smart wheel odom</text>
+      {['kinematics', 'slip / skid detection', 'self-calibration', 'indoor / outdoor profile'].map((s, i) => <text class="s" x="295" y={88 + i * 18} text-anchor="middle">{s}</text>)}
+      <path class="flow" d="M390,103 H430" />
+      <rect class="box" x="430" y="72" width="140" height="62" rx="8" />
+      <text x="500" y="96" text-anchor="middle">local EKF</text><text class="s" x="500" y="114" text-anchor="middle">+ visual odom + IMU</text>
+      <path class="flow" d="M570,103 H610" />
+      <rect class="box" x="610" y="72" width="140" height="62" rx="8" />
+      <text x="680" y="96" text-anchor="middle">global EKF</text><text class="s" x="680" y="114" text-anchor="middle">+ RTK GPS</text>
+      <text class="s" x="410" y="190" text-anchor="middle">publishes velocity + a covariance that rises when it shouldn't be trusted</text>
+    </g>
+  </svg>
+  <div class="cap">The node publishes velocity, and the filters fuse that, not its integrated pose. Its covariance is the crucial link: low when driving normally, inflated the moment traction is lost, so the filters lean on visual odometry and the IMU instead.</div>
+</figure>
+
+<h2>The kinematics</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 170" role="img" aria-label="Differential drive: left and right wheel speeds give forward speed as their average and turn rate as their difference over the track width">
+    <g class="dg">
+      <rect x="80" y="40" width="120" height="90" rx="10" fill="var(--panel)" stroke="var(--accent)" stroke-width="2" />
+      <rect x="66" y="50" width="14" height="30" rx="3" fill="var(--muted)" /><rect x="66" y="90" width="14" height="30" rx="3" fill="var(--muted)" />
+      <rect x="200" y="50" width="14" height="30" rx="3" fill="var(--muted)" /><rect x="200" y="90" width="14" height="30" rx="3" fill="var(--muted)" />
+      <path d="M50,128 V44" stroke="var(--accent2)" stroke-width="2.5" marker-end="url(#ah)" /><text class="s" x="22" y="40">v_left</text>
+      <path d="M232,128 V30" stroke="var(--accent2)" stroke-width="2.5" marker-end="url(#ah)" /><text class="s" x="244" y="34">v_right</text>
+      <path d="M80,150 H214" stroke="var(--muted)" stroke-width="1" /><text class="s" x="140" y="164" text-anchor="middle">track width B</text>
+      <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,8 L4,0 L8,8 Z" fill="var(--accent2)" /></marker></defs>
+      <text x="320" y="56">v_wheel = (v_right + v_left) / 2</text>
+      <text x="320" y="84">ω_wheel = (v_right − v_left) / B</text>
+      <text x="320" y="112">x += v·dt·cos θ,  y += v·dt·sin θ,  θ += ω·dt</text>
+      <text class="s" x="320" y="140">wheel speed = RPM / 60 × 2πR, with R and B learned online</text>
+    </g>
+  </svg>
+</figure>
+
+<h2>Noticing when it's slipping</h2>
+<p>The IMU measures how the chassis <em>actually</em> accelerates. If the wheels report a jump the chassis didn't feel, a wheel is spinning (slip); if they report a sudden stop it didn't feel, it's skidding. Comparing the two catches both:</p>
+<figure class="chart">
+  <h4>Wheel vs chassis acceleration during a slip and a skid</h4>
+  <div class="sub">Simulated illustration (m/s²). The IMU is the physical truth; spikes the IMU doesn't see are traction loss.</div>
+  <div class="legend mono"><span><i style="background:var(--c-before)"></i>IMU (chassis)</span><span><i style="background:var(--c-after)"></i>Wheels</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Wheel acceleration spikes up during a slip and down during a skid while the IMU stays flat">
+    {[-2, 0, 2].map((v) => <g><line x1={L} x2={W - R} y1={Ya(v)} y2={Ya(v)} stroke="var(--grid)" /><text x={L - 8} y={Ya(v) + 4} text-anchor="end">{v}</text></g>)}
+    <path d={line(imuA, Ya)} fill="none" stroke="var(--c-before)" stroke-width="2" stroke-linejoin="round" />
+    <path d={line(wheelA, Ya)} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    <text x={X(30)} y={Ya(2.25)} text-anchor="middle">slip</text>
+    <text x={X(45)} y={Ya(-1.95)} text-anchor="middle">skid</text>
+    {imuA.map((_, i) => <rect class="hit" x={X(i) - 5} y={T} width="10" height={H - T - B} data-tip={`t${i}: IMU ${imuA[i].toFixed(2)} · wheels ${wheelA[i].toFixed(2)}`} />)}
+  </svg>
+</figure>
+<figure class="chart">
+  <h4>What the filters see: the wheel odometry's covariance</h4>
+  <div class="sub">Simulated illustration. Below the vibration deadband nothing changes; beyond it, the reported uncertainty rises sharply so the filters stop trusting the wheels.</div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Covariance stays near zero during normal driving and spikes during the slip and skid">
+    {[0, 50, 100].map((v) => <g><line x1={L} x2={W - R} y1={Yc(v)} y2={Yc(v)} stroke="var(--grid)" /><text x={L - 8} y={Yc(v) + 4} text-anchor="end">{v}</text></g>)}
+    <path d={line(cov, Yc)} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    <text x={X(30)} y={Yc(104)} text-anchor="middle">distrust</text>
+    {cov.map((c, i) => <rect class="hit" x={X(i) - 5} y={T} width="10" height={H - T - B} data-tip={`t${i}: covariance ${c.toFixed(1)}`} />)}
+  </svg>
+</figure>
+
+<h3 style="margin:24px 0 8px;font-size:17px">Different ground, different normal</h3>
+<figure class="chart">
+  <h4>Covariance vs acceleration mismatch, per environment</h4>
+  <div class="sub">Shape only. Gravel vibrates much more than a smooth floor, so "normal" mismatch is bigger outdoors. Each profile was set from recorded drives, and the active one switches automatically.</div>
+  <div class="legend mono"><span><i style="background:var(--c-before)"></i>Indoor (smooth floor): narrow, sensitive</span><span><i style="background:var(--c-after)"></i>Outdoor (gravel): wider, forgiving</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Indoor curve rises early and steeply; outdoor curve starts later and rises more gently">
+    <line x1={L} x2={W - R} y1={Yc(0)} y2={Yc(0)} stroke="var(--muted)" />
+    <text x={W - R} y={H - 6} text-anchor="end">acceleration mismatch →</text>
+    <text x={L - 8} y={Yc(100) + 4} text-anchor="end">max</text>
+    <path d={pcurve(indoor)} fill="none" stroke="var(--c-before)" stroke-width="2" />
+    <path d={pcurve(outdoor)} fill="none" stroke="var(--c-after)" stroke-width="2" />
+  </svg>
+</figure>
+<p>The environment is detected from the IMU's own vibration level, averaged over several seconds, with hysteresis so it doesn't flip back and forth at a doorway.</p>
+
+<h2>Recalibrating itself</h2>
+<div class="why">
+  <div><b>Wheel radius, from GPS speed</b><span>While driving straight, compare GPS ground speed with the wheel RPM to recover the true rolling radius. It changes with tyre wear and payload.</span></div>
+  <div><b>Track width, from the IMU yaw rate</b><span>While turning, compare the wheel-speed difference with the IMU's measured turn rate to recover the effective track width.</span></div>
+  <div><b>Only when it's safe to learn</b><span>Calibration runs only with trusted RTK GPS and no slip. A bad fix or a spinning wheel would teach it the wrong geometry.</span></div>
+  <div><b>Slow and bounded</b><span>A small learning rate smooths every update, and physical limits clamp the result, so one odd sample can't move it.</span></div>
+</div>
+
+<h2>Outdoor → indoor → outdoor</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 140" role="img" aria-label="Four stages: outdoor calibrating, crossing the threshold where the gate closes, indoor using locked-in calibration with visual odometry and IMU, exit where GPS returns and re-anchors">
+    <g class="rc">
+      <line x1="95" x2="665" y1="30" y2="30" stroke="var(--line)" stroke-width="3" stroke-linecap="round" />
+      <line class="prog" x1="95" x2="665" y1="30" y2="30" />
+      {stages.map((st, i) => (
+        <g>
+          <circle cx={95 + i * 190} cy="30" r="9" fill="var(--panel)" stroke="var(--line)" stroke-width="2" />
+          <rect class="step" x={10 + i * 190} y="54" width="170" height="60" rx="8" />
+          <rect class="hl" x={10 + i * 190} y="54" width="170" height="60" rx="8" style={`animation-delay:${i * 2.5}s;animation-duration:10s`} />
+          <text x={95 + i * 190} y="78" text-anchor="middle">{st.t}</text>
+          <text class="s" x={95 + i * 190} y="98" text-anchor="middle">{st.s}</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <div class="cap">Outdoors, RTK keeps calibration running. At the doorway GPS degrades, the calibration gate closes and the freshly tuned geometry is locked in. Indoors, calibrated wheels plus visual odometry and the IMU carry the pose, and slip on a slick floor is still caught. Back outside, GPS re-anchors the map and calibration resumes.</div>
+</figure>
+
+<h2>Hardening it in the field</h2>
+<p>The design worked on paper; making it reliable on the vehicle took a series of fixes, each from a real failure:</p>
+<ul>
+<li><strong>No false spikes at start and stop:</strong> near zero speed, differentiating velocity produces garbage acceleration, so that step is skipped.</li>
+<li><strong>Matched filter timing:</strong> wheel and IMU accelerations are smoothed with matched time constants; otherwise the lag difference alone creates a fake mismatch.</li>
+<li><strong>Trust checked where it's used:</strong> GPS speed is always stored, and its trustworthiness is checked at the moment calibration uses it, which removed a race between two data streams.</li>
+<li><strong>Stable track-width learning:</strong> it only learns during real turns, because dividing by a tiny turn rate produces nonsense.</li>
+<li><strong>Tunable live:</strong> every filter and threshold can be adjusted on the running vehicle and watched in a plotting tool, without a rebuild.</li>
+</ul>
+
+<h2>What I learned</h2>
+<ul>
+<li><strong>A sensor should know when it's wrong.</strong> The most useful output of this node isn't the velocity, it's the covariance.</li>
+<li><strong>Calibrate continuously, but only from good data.</strong> Gating what you learn from matters as much as learning.</li>
+<li><strong>"Normal" depends on the ground.</strong> One threshold can't serve a warehouse floor and a gravel road.</li>
+</ul>
+</Detail>
