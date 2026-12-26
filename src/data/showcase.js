@@ -74,4 +74,7 @@ export const deepdives = [
   { slug: 'costmaps', tag: 'perception · deep dive', title: 'Costmaps: where perception meets control',
     summary: 'How perception becomes costmap layers that steer, slow and stop the controller, and keep it in its corridor.',
     metric: 'layers · corridor · controller' },
+  { slug: 'objects', tag: 'perception · deep dive', title: 'Objects, unknowns and terrain classes',
+    summary: 'What gets tracked and why, how a genuinely unknown object is caught, and why 7 terrain classes beat 4.',
+    metric: 'tracking · unknowns · 7 classes' },
 ];

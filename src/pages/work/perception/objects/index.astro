@@ -1,0 +1,100 @@
+---
+import Detail from '../../../../layouts/Detail.astro';
+const chipRow = (labels, x0) => { let x = x0; return labels.map((n) => { const w = n.length * 6 + 14; const c = { n, x, w }; x += w + 5; return c; }); };
+const tracked = chipRow(['person', 'vehicle', '2-wheeler', 'animal'], 252);
+const others = chipRow(['chair', 'bench', 'bottle', 'pallet', '…'], 252);
+const four = [{ n: 'drivable', parts: ['dry road', 'mud', 'water'], x: 14, w: 240 }, { n: 'rough', x: 262, w: 150 }, { n: 'avoid', x: 420, w: 150 }, { n: 'lethal', x: 578, w: 150 }];
+const seven = [
+  ['road', 'var(--accent)', 1], ['grass', 'var(--accent)', 0.8], ['soft ground', 'var(--accent2)', 0.55],
+  ['rough', 'var(--accent2)', 0.8], ['bush', 'var(--accent2)', 1], ['water', 'var(--warn)', 0.55], ['obstacle', 'var(--warn)', 1],
+];
+---
+<Detail section="deepdives" slug="objects" facts={["YOLO11","OC-SORT","unknown objects","7-class scheme"]}>
+<p>The identity layer answers one question: is this something the vehicle must never touch, whatever the ground says? Getting that right is less about the detector and more about what you do with its output.</p>
+
+<h2>Detect everything, track only what matters</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 220" role="img" aria-label="YOLO detects all 80 everyday object classes; only people, vehicles, two-wheelers and animals go to the tracker; solid untracked things are still marked from their boxes; everything is drawn for debugging">
+    <g class="dg">
+      <rect class="box" x="14" y="80" width="150" height="60" rx="8" />
+      <text x="89" y="104" text-anchor="middle">YOLO11</text><text class="s" x="89" y="122" text-anchor="middle">all 80 classes</text>
+      <path class="flow" d="M164,110 C200,110 200,48 236,48" /><path class="flow" d="M164,110 C200,110 200,172 236,172" />
+      <rect class="box" x="236" y="18" width="264" height="62" rx="8" style="stroke:var(--accent)" />
+      <text x="252" y="40">safety classes → tracker</text>
+      {tracked.map((c) => <g><rect x={c.x} y="50" width={c.w} height="20" rx="10" fill="var(--accent)" opacity="0.18" /><text class="s" x={c.x + c.w / 2} y="64" text-anchor="middle" style="fill:var(--ink);font-size:10px">{c.n}</text></g>)}
+      <rect class="box" x="236" y="142" width="264" height="62" rx="8" />
+      <text x="252" y="164">everything else</text>
+      {others.map((c) => <g><rect x={c.x} y="174" width={c.w} height="20" rx="10" fill="var(--muted)" opacity="0.18" /><text class="s" x={c.x + c.w / 2} y="188" text-anchor="middle" style="font-size:10px">{c.n}</text></g>)}
+      <path class="flow" d="M500,48 H540" /><path class="flow" d="M500,172 H540" />
+      <rect class="box" x="540" y="18" width="206" height="62" rx="8" />
+      <text x="556" y="40">OC-SORT tracks</text><text class="s" x="556" y="58">3D position + velocity</text>
+      <rect class="box" x="540" y="142" width="206" height="62" rx="8" />
+      <text x="556" y="164">solid but thin?</text><text class="s" x="556" y="182">marked from its box (chair,</text><text class="s" x="556" y="196">pallet) · rest only drawn</text>
+    </g>
+  </svg>
+  <div class="cap">Everything is detected and drawn, but only the safety classes reach the tracker. Solid things like a chair or pallet are thin, so stereo barely sees their legs; their detection box is the stronger evidence, and a mark is placed from it.</div>
+</figure>
+<ul>
+<li><strong>Why filter before tracking:</strong> a work site is full of everyday objects, and every one of them would compete with the person or vehicle you care about when the tracker matches boxes between frames. Tracking everything makes ID switches on the safety classes <em>more</em> likely; filtering first is a correctness win, not just a speed one.</li>
+<li><strong>The vocabulary gap:</strong> a standard detector knows people and cars, but not excavators, pipes or cables. Those are caught another way, below. A true open-set detector is the long-term answer.</li>
+</ul>
+
+<h2>Unknown objects: terrain proposes, the detector disposes</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 170" role="img" aria-label="Terrain flags low-confidence regions as unknown; the detector erases everything it can name; whatever remains is genuinely unknown and raises a flag to the state machine">
+    <g class="dg">
+      {[0, 1, 2].map((k) => (
+        <g>
+          <rect x={14 + k * 250} y="14" width="226" height="110" rx="8" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5" />
+          <rect x={44 + k * 250} y="46" width="70" height="52" rx="4" fill="var(--warn)" opacity={k === 1 ? 0.12 : 0.55} />
+          <rect x={140 + k * 250} y="40" width="64" height="64" rx="4" fill="var(--warn)" opacity={k === 0 ? 0.55 : 0} />
+          {k >= 1 && <rect x={136 + k * 250} y="36" width="72" height="72" rx="4" fill="none" stroke="var(--accent2)" stroke-width="2" />}
+          {k >= 1 && <text class="s" x={172 + k * 250} y="120" text-anchor="middle">"person": named</text>}
+        </g>
+      ))}
+      <text class="s" x="127" y="146" text-anchor="middle">1 · terrain: "not sure" regions</text>
+      <text class="s" x="377" y="146" text-anchor="middle">2 · detector erases what it can name</text>
+      <text class="s" x="627" y="146" text-anchor="middle">3 · what's left is genuinely unknown</text>
+      <text x="530" y="84" style="fill:var(--warn);font-size:12px">⚠ unknown</text>
+      <text x="627" y="164" text-anchor="middle" style="fill:var(--warn);font-size:11px">→ flag to the state machine: be careful</text>
+    </g>
+  </svg>
+  <div class="cap">The terrain model flags regions it isn't confident about, the detector removes everything it can name, and whatever survives is something nobody recognises. That raises a sharp "I don't know what this is" flag for the state machine, rather than a general "something in the path".</div>
+</figure>
+<p><strong>Why the unknown isn't painted as a lethal blob:</strong> on new terrain the model sometimes isn't sure about plain ground, so painting every unsure region as an obstacle put big false walls on flat dirt. The key insight: <strong>a real unknown object has height, and the geometry layer already marks it.</strong> So the costmap stays honest, while the flag still tells the state machine to be careful.</p>
+
+<h2>Why 7 terrain classes, not 4</h2>
+<figure class="figure">
+  <svg viewBox="0 0 760 160" role="img" aria-label="Old 4-class scheme lumped dry road, loose mud and standing water into one drivable class; the 7-class scheme separates them into a graded cost ladder">
+    <g class="dg">
+      <text x="14" y="22">before: 4 classes</text>
+      {four.map((c, i) => (
+        <g>
+          <rect x={c.x} y="32" width={c.w} height="34" rx="6" fill="var(--muted)" opacity={0.12 + i * 0.08} stroke="var(--line)" />
+          <text x={c.x + c.w / 2} y={c.parts ? 46 : 54} text-anchor="middle">{c.n}</text>
+          {c.parts && <text class="s" x={c.x + c.w / 2} y="60" text-anchor="middle" style="fill:var(--warn);font-size:10px">{c.parts.join(' = ')}</text>}
+        </g>
+      ))}
+      <text x="14" y="96">after: 7 classes, a graded cost ladder</text>
+      {seven.map(([n, col, op], i) => (
+        <g>
+          <rect x={14 + i * 106} y="106" width="100" height="34" rx="6" fill={col} opacity={0.15 + op * 0.45} />
+          <text x={64 + i * 106} y="128" text-anchor="middle" style="font-size:12px">{n}</text>
+        </g>
+      ))}
+    </g>
+  </svg>
+  <div class="cap">Four classes forced one cost onto very different ground: dry road, loose mud and standing water all collapsed together, which made the mud-to-water boundary a coin flip. Seven classes give the controller a real gradient, cheap on road and costly through water, without blocking either.</div>
+</figure>
+<ul>
+<li><strong>Cost follows the class, so the class set is a safety decision.</strong> When the scheme changed, the old 4-class model became unsafe to run: its "lethal" index would land on a mid-cost class, so a pole would read as rough ground. Old engines were deleted rather than left around.</li>
+<li><strong>Not every dataset fits.</strong> One dataset labelled ground by vehicle difficulty ("a sedan can cross this") rather than by surface type; forcing it into terrain types would mislabel grass as road. It was left out on purpose.</li>
+</ul>
+
+<h2>What I learned</h2>
+<ul>
+<li><strong>What you track is a design decision.</strong> Fewer, well-chosen tracks give better tracks.</li>
+<li><strong>"Unknown" should be a sharp signal, not a blob.</strong> Use the layer that measures height to mark it, and the flag to make the vehicle careful.</li>
+<li><strong>Labels are a safety contract.</strong> Changing the class scheme changes what every cost means downstream.</li>
+</ul>
+</Detail>
