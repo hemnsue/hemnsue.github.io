@@ -7,7 +7,7 @@ const fixes = [
   [430,108,'ok'],[468,100,'ok'],[506,96,'ok'],[546,92,'ok'],[588,88,'ok'],[628,84,'ok'],[668,78,'ok'],[708,74,'ok'],
 ];
 ---
-<Detail section="work" slug="localization" facts={["dual EKF","RTK GNSS","IMU","wheel odometry"]}>
+<Detail section="work" slug="localization" facts={["dual EKF","dual-antenna GNSS","IMU","wheel odometry"]}>
 
 <figure class="figure">
   <svg viewBox="0 0 760 210" role="img" aria-label="Localization: GPS fixes degrade next to a building and are rejected by the gate; the fused path stays smooth through the gap">
@@ -34,7 +34,7 @@ const fixes = [
 </figure>
 
 <div class="stats mono">
-  <div class="stat"><b>15 cm</b><small>accuracy with an RTK fix</small></div>
+  <div class="stat"><b>15 cm</b><small>absolute accuracy from satellite PPP, no base station</small></div>
   <div class="stat"><b>2 signals</b><small>gate GPS: heading variance + Doppler speed</small></div>
   <div class="stat"><b>auto</b><small>wheel radius calibrates from GPS, track width from the IMU</small></div>
 </div>
@@ -47,7 +47,8 @@ const fixes = [
 
 <h2>What I built</h2>
 <ul>
-<li><strong>Dual EKF:</strong> a smooth local filter for control and a GPS-anchored global filter for following the route, fusing dual-antenna RTK GNSS, visual odometry, wheel odometry and IMUs.</li>
+<li><strong>Dual EKF:</strong> a smooth local filter for control and a GPS-anchored global filter for following the route, fusing dual-antenna GNSS, visual odometry, wheel odometry and IMUs.</li>
+<li><strong>Self-contained GNSS:</strong> moved absolute positioning from internet-based RTK corrections to satellite-broadcast PPP (Galileo HAS, SBAS on L5), which needs no base station or mobile signal, while heading still comes from RTK between two antennas on the vehicle. Internet RTK stays available as an option.</li>
 <li><strong>GPS quality gating:</strong> GPS only reaches the filter when it can be trusted, which works even at standstill. <a href="../../findings/trust-gps-heading/">How the gate works →</a></li>
 <li><strong>Slip-aware wheel odometry:</strong> compares wheel and IMU acceleration to detect slip, raises its uncertainty when slipping, and recalibrates itself: wheel radius from GPS speed, track width from the IMU's yaw rate.</li>
 </ul>

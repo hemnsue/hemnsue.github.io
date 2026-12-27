@@ -8,7 +8,7 @@ const sources = [
   { t: 'IMU #1', s: 'camera IMU', local: MODES, global: MODES },
   { t: 'visual odometry', s: 'pure VO', local: MODES, global: ['gps', 'tag'] },
   { t: 'GPS-aided heading', s: 'IMU #2 + 2 antennas', local: ['gps'], global: ['gps'] },
-  { t: 'RTK position', s: 'GNSS', local: [], global: ['gps'] },
+  { t: 'GNSS position', s: 'PPP, no base station', local: [], global: ['gps'] },
   { t: 'tag pose', s: 'indoor markers', local: [], global: ['tag'] },
   { t: 'visual map pose', s: 'mapped area', local: [], global: ['map'] },
 ];
@@ -49,7 +49,7 @@ const datum = [
   { t: 'origin fixed', s: 'averaged, GPS on' },
 ];
 ---
-<Detail section="deepdives" slug="ekf-fusion" facts={["dual EKF","covariance gate","RTK GNSS","2 IMUs"]}>
+<Detail section="deepdives" slug="ekf-fusion" facts={["dual EKF","covariance gate","PPP GNSS","2 IMUs"]}>
 <p>A Kalman filter is only as good as what you feed it. It will happily fuse a GPS fix from beside a wall, a heading from a sensor that hasn't started yet, or the same IMU counted twice, and then report that it's very confident. I built the layer that decides <strong>what reaches the filters, when, and how much it should be believed</strong>, and tuned the filters so the confidence they report is honest.</p>
 
 <figure class="figure">
@@ -89,7 +89,7 @@ const datum = [
     </g>
   </svg>
   </div>
-  <div class="cap" id="fxCap">Outdoors with RTK. GPS position and the GPS-aided heading are admitted only after the map origin is set and the GPS gate passes. Wheels, IMU and visual odometry flow throughout.</div>
+  <div class="cap" id="fxCap">Outdoors with converged GNSS. GPS position and the GPS-aided heading are admitted only after the map origin is set and the GPS gate passes. Wheels, IMU and visual odometry flow throughout.</div>
 </figure>
 
 <h2>Before → after</h2>
@@ -106,7 +106,7 @@ const datum = [
 
 <div class="stats mono">
   <div class="stat"><b>8.5° → 3°</b><small>reported heading uncertainty, outdoors</small></div>
-  <div class="stat"><b>~15 cm</b><small>accuracy with an RTK fix (receiver-reported)</small></div>
+  <div class="stat"><b>~15 cm</b><small>absolute accuracy from satellite PPP (receiver-reported)</small></div>
   <div class="stat"><b>~2 min</b><small>GPS outage ridden through without breaching the uncertainty limit</small></div>
 </div>
 
@@ -114,7 +114,7 @@ const datum = [
 <table class="who-decides mono">
   <tr><th></th><th>local EKF</th><th>global EKF</th></tr>
   <tr><td>frame</td><td>odom</td><td>map</td></tr>
-  <tr><td>anchored by</td><td>nothing: relative motion only</td><td>RTK GPS, tags or the visual map</td></tr>
+  <tr><td>anchored by</td><td>nothing: relative motion only</td><td>GNSS, tags or the visual map</td></tr>
   <tr><td>behaviour</td><td>smooth, never jumps</td><td>corrects drift, may step</td></tr>
   <tr><td>used for</td><td>control and obstacle maps</td><td>following the route</td></tr>
 </table>
@@ -243,7 +243,7 @@ const datum = [
 (function(){
   var fx=document.getElementById('fx'), cap=document.getElementById('fxCap'), btns=document.querySelectorAll('#modes button');
   var text={
-    gps:'Outdoors with RTK. GPS position and the GPS-aided heading are admitted only after the map origin is set and the GPS gate passes. Wheels, IMU and visual odometry flow throughout.',
+    gps:'Outdoors with converged GNSS. GPS position and the GPS-aided heading are admitted only after the map origin is set and the GPS gate passes. Wheels, IMU and visual odometry flow throughout.',
     tag:'Indoors on markers. Tag poses anchor the global filter, and GPS is shut out entirely, so a weak indoor fix can never drag the map.',
     map:'Building an indoor map. The visual map pose anchors the global filter in place of GPS or tags.',
     idle:'Parked or between jobs. Only relative sources flow. Nothing anchors the map, so its drift is expected, and recovery deliberately ignores it.'

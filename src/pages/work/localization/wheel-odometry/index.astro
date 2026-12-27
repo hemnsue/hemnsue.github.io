@@ -18,13 +18,13 @@ const indoor = curve(0.66, 1.15), outdoor = curve(0.88, 1.83);
 const Xd = (d) => L + (d / 2.2) * (W - L - R);
 const pcurve = (pts) => pts.map(([d, c], i) => `${i ? 'L' : 'M'}${Xd(d).toFixed(1)},${Yc(c).toFixed(1)}`).join(' ');
 const stages = [
-  { t: 'outdoor', s: 'RTK good · calibrating' },
+  { t: 'outdoor', s: 'GPS good · calibrating' },
   { t: 'threshold', s: 'GPS lost · gate closes' },
   { t: 'indoor', s: 'locked R, B · VIO + IMU' },
   { t: 'exit', s: 'GPS back · re-anchor' },
 ];
 ---
-<Detail section="deepdives" slug="wheel-odometry" facts={["CAN wheel RPM","ZED IMU","RTK GPS","dual EKF"]}>
+<Detail section="deepdives" slug="wheel-odometry" facts={["CAN wheel RPM","ZED IMU","GNSS","dual EKF"]}>
 <p>Plain wheel odometry is cheap and smooth, but it lies whenever a wheel slips, and it drifts as tyres wear or the payload changes. I rebuilt it into a <strong>self-aware</strong> odometry source: it notices when it can't be trusted, tells the filters so through its covariance, and recalibrates its own geometry whenever GPS is good enough to learn from.</p>
 
 <figure class="figure">
@@ -42,7 +42,7 @@ const stages = [
       <text x="500" y="96" text-anchor="middle">local EKF</text><text class="s" x="500" y="114" text-anchor="middle">+ visual odom + IMU</text>
       <path class="flow" d="M570,103 H610" />
       <rect class="box" x="610" y="72" width="140" height="62" rx="8" />
-      <text x="680" y="96" text-anchor="middle">global EKF</text><text class="s" x="680" y="114" text-anchor="middle">+ RTK GPS</text>
+      <text x="680" y="96" text-anchor="middle">global EKF</text><text class="s" x="680" y="114" text-anchor="middle">+ GNSS</text>
       <text class="s" x="410" y="190" text-anchor="middle">publishes velocity + a covariance that rises when it shouldn't be trusted</text>
     </g>
   </svg>
@@ -126,7 +126,7 @@ const stages = [
 <div class="why">
   <div><b>Wheel radius, from GPS speed</b><span>While driving straight, compare GPS ground speed with the wheel RPM to recover the true rolling radius. It changes with tyre wear and payload.</span></div>
   <div><b>Track width, from the IMU yaw rate</b><span>While turning, compare the wheel-speed difference with the IMU's measured turn rate to recover the effective track width.</span></div>
-  <div><b>Only when it's safe to learn</b><span>Calibration runs only with trusted RTK GPS and no slip. A bad fix or a spinning wheel would teach it the wrong geometry.</span></div>
+  <div><b>Only when it's safe to learn</b><span>Calibration runs only with trusted GPS and no slip. A bad fix or a spinning wheel would teach it the wrong geometry.</span></div>
   <div><b>Slow and bounded</b><span>A small learning rate smooths every update, and physical limits clamp the result, so one odd sample can't move it.</span></div>
 </div>
 
@@ -147,7 +147,7 @@ const stages = [
       ))}
     </g>
   </svg>
-  <div class="cap">Outdoors, RTK keeps calibration running. At the doorway GPS degrades, the calibration gate closes and the freshly tuned geometry is locked in. Indoors, calibrated wheels plus visual odometry and the IMU carry the pose, and slip on a slick floor is still caught. Back outside, GPS re-anchors the map and calibration resumes.</div>
+  <div class="cap">Outdoors, good GPS keeps calibration running. At the doorway GPS degrades, the calibration gate closes and the freshly tuned geometry is locked in. Indoors, calibrated wheels plus visual odometry and the IMU carry the pose, and slip on a slick floor is still caught. Back outside, GPS re-anchors the map and calibration resumes.</div>
 </figure>
 
 <h2>Hardening it in the field</h2>
