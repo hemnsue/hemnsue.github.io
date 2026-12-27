@@ -1,0 +1,224 @@
+---
+import Detail from '../../../../layouts/Detail.astro';
+
+// ---- Simulated illustration data (not vehicle logs) ----
+const W = 640, H = 200, L = 44, R = 16, T = 14, B = 28;
+
+// chart 1: heading error through a GPS heading dropout
+const TN = 240, D0 = 80, D1 = 200;
+const ts = Array.from({ length: TN + 1 }, (_, k) => k);
+const wob = (t, s) => 0.12 * Math.sin(t * 0.9 + s) + 0.07 * Math.sin(t * 2.3 + 2 * s);
+const err = ts.map((t) => t < D0 ? wob(t, 0.4) : t <= D1 ? 0.011 * (t - D0) + wob(t, 0.4) : (0.011 * (D1 - D0)) * Math.exp(-(t - D1) / 1.5) + wob(t, 0.4));
+const sig = ts.map((t) => t < D0 ? 0.5 : t <= D1 ? 0.5 + 1.6 * Math.sqrt((t - D0) / (D1 - D0)) : Math.max(0.5, 2.1 * Math.exp(-(t - D1) / 1.2)));
+const OUTLIERS = { 36: 6.2, 226: -5.4 };
+const gps = ts.filter((t) => t % 2 === 0 && (t < D0 || t > D1) && !(t in OUTLIERS)).map((t) => [t, 0.35 * Math.sin(t * 1.3) + 0.2 * Math.sin(t * 0.37 + 1)]);
+const X1 = (t) => L + (t / TN) * (W - L - R);
+const Y1 = (v) => T + (1 - (v + 8) / 16) * (H - T - B);
+const path1 = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${X1(ts[i]).toFixed(1)},${Y1(v).toFixed(1)}`).join(' ');
+const band = path1(err.map((e, i) => e + sig[i])) + ' ' + err.map((e, i) => [i, e - sig[i]]).reverse().map(([i, v]) => `L${X1(ts[i]).toFixed(1)},${Y1(v).toFixed(1)}`).join(' ') + ' Z';
+
+// chart 2: heading error with no GPS heading, gyro alone
+const TN2 = 120;
+const t2 = Array.from({ length: TN2 + 1 }, (_, k) => k);
+const raw = t2.map((t) => 0.12 * t + 0.08 * Math.sin(t * 0.7));
+const est = t2.map((t) => 0.011 * t + 0.06 * Math.sin(t * 0.9 + 1));
+const X2 = (t) => L + (t / TN2) * (W - L - R);
+const Y2 = (v) => T + (1 - v / 16) * (H - T - B);
+const path2 = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${X2(t2[i]).toFixed(1)},${Y2(v).toFixed(1)}`).join(' ');
+
+const states = [
+  { t: 'fixed GPS heading', s: 'each update pulls it tight' },
+  { t: 'GPS heading lost', s: 'gyro carries · doubt grows' },
+  { t: 'heading back', s: 'passes the gates · snaps in' },
+];
+---
+<Detail section="deepdives" slug="heading-filter" facts={["2nd IMU","dual-antenna GNSS","Kalman filter","no magnetometer"]}>
+<p>The vehicle has to know which way it is facing in absolute terms, not just how far it has turned. A compass is the obvious answer, and the wrong one on an electric vehicle. Dual-antenna GPS gives an excellent heading, but only when its solution is fixed, and only as often as the receiver updates. I built a small filter that takes the best of both: <strong>a gyro that never stops, kept honest by GPS heading only when that heading has earned it.</strong></p>
+
+<figure class="figure">
+  <div class="fxwrap"><svg class="fx" viewBox="0 0 760 236" role="img" aria-label="A dedicated gyro drives the prediction of heading and gyro bias. Dual-antenna GPS heading corrects it after passing quality gates. When wheels and Doppler agree the vehicle is stopped, the gyro reading is used to learn its bias. The output, heading with uncertainty and a valid flag, goes to both EKFs.">
+    <g class="dg">
+      <rect class="box" x="10" y="20" width="160" height="50" rx="8" /><text x="90" y="41" text-anchor="middle">gyro</text><text class="s" x="90" y="58" text-anchor="middle">dedicated IMU · fast</text>
+      <rect class="box" x="10" y="92" width="160" height="50" rx="8" /><text x="90" y="113" text-anchor="middle">GPS heading</text><text class="s" x="90" y="130" text-anchor="middle">2 antennas · RTK</text>
+      <rect class="box" x="10" y="164" width="160" height="50" rx="8" /><text x="90" y="185" text-anchor="middle">stopped?</text><text class="s" x="90" y="202" text-anchor="middle">wheels + Doppler</text>
+      <path class="flow" d="M170,45 C230,45 230,80 290,80" />
+      <path class="flow" d="M170,117 H200" />
+      <rect class="box" x="200" y="100" width="70" height="34" rx="6" style="stroke:var(--accent2)" /><text class="s" x="235" y="121" text-anchor="middle">gates</text>
+      <path class="flow" d="M270,117 H290" />
+      <path class="flow" d="M170,189 C230,189 230,154 290,154" />
+      <rect class="box" x="290" y="42" width="220" height="150" rx="10" style="stroke:var(--accent)" />
+      <text x="400" y="66" text-anchor="middle">heading filter</text>
+      <text class="s" x="400" y="88" text-anchor="middle">state: [ heading, gyro bias ]</text>
+      <text class="s" x="400" y="110" text-anchor="middle">predict on every gyro sample</text>
+      <text class="s" x="400" y="130" text-anchor="middle">correct on a trusted heading</text>
+      <text class="s" x="400" y="150" text-anchor="middle">learn bias while stopped</text>
+      <text class="s" x="400" y="170" text-anchor="middle">uncertainty grows in between</text>
+      <path class="flow" d="M510,117 H560" />
+      <rect class="box" x="560" y="80" width="190" height="74" rx="8" />
+      <text x="655" y="104" text-anchor="middle">to both EKFs</text>
+      <text class="s" x="655" y="123" text-anchor="middle">heading + uncertainty</text>
+      <text class="s" x="655" y="140" text-anchor="middle">+ a valid flag</text>
+    </g>
+  </svg></div>
+  <div class="cap">The gyro runs the filter. GPS heading only corrects it, and only after passing the gates. Every stop is used to measure the gyro's bias. What leaves is a heading together with how much to believe it.</div>
+</figure>
+
+<div class="stats">
+  <div class="stat"><b>~2 min</b><small>heading held on the gyro alone, with its uncertainty growing honestly</small></div>
+  <div class="stat"><b>0</b><small>magnetometers: absolute heading comes from two GNSS antennas</small></div>
+  <div class="stat"><b>2</b><small>IMUs on the vehicle, so no gyro is ever counted twice</small></div>
+</div>
+
+<h2>Why not a compass</h2>
+<div class="why">
+  <div><b>Hard-iron: the vehicle makes its own field</b><span>Motors, power cables and magnets all carry magnetic fields, and they change with current. Drive harder and "north" moves.</span></div>
+  <div><b>Soft-iron: the steel bends the Earth's field</b><span>A steel chassis and a battery pack distort the field around them. Change the load or the layout and it bends differently.</span></div>
+  <div><b>Calibration didn't last</b><span>In practice it needed recalibrating again and again. A sensor you have to keep fixing isn't a heading source.</span></div>
+  <div><b>What I used instead</b><span>Two GNSS antennas on the vehicle. The line between them <em>is</em> the heading, solved by RTK between the two antennas, and it works even standing still.</span></div>
+</div>
+
+<h2>Before → after</h2>
+<p>Before this, the dual-antenna heading went straight into the EKF. There was no separate IMU behind it:</p>
+<table class="who-decides mono">
+  <tr><th></th><th>raw GPS heading</th><th>heading filter</th></tr>
+  <tr><td>between GPS updates</td><td>nothing new: heading jumps at each update</td><td>a gyro sample every few milliseconds</td></tr>
+  <tr><td>GPS heading lost</td><td>heading input simply stops</td><td>gyro carries it, uncertainty grows</td></tr>
+  <tr><td>a bad reading</td><td>fused as is</td><td>checked against four gates first</td></tr>
+  <tr><td>gyro drift</td><td>no gyro</td><td>bias estimated all the time, measured at every stop</td></tr>
+  <tr><td>what the EKF gets</td><td>a heading</td><td>heading + honest uncertainty + valid flag</td></tr>
+  <tr><td>on the ground</td><td>steps in heading, wavier paths</td><td>smooth heading, smoother paths</td></tr>
+</table>
+
+<h2>Two states, one idea</h2>
+<p>A gyro is smooth, fast and always there, but it drifts. GPS heading is absolute, but it drops out. Each covers the other's weakness, as long as the filter also tracks <em>how wrong the gyro is</em>:</p>
+<figure class="figure">
+  <div class="fxwrap"><svg class="fx" viewBox="0 0 760 196" role="img" aria-label="Filter equations: predict heading from gyro minus bias; bias drifts slowly; correct both from the wrapped difference to a trusted GPS heading; when stopped, the gyro reading measures the bias directly">
+    <g class="dg">
+      <text x="20" y="30">predict, every gyro sample</text>
+      <text class="s" x="40" y="54">heading ← heading + (gyro − bias) · dt</text>
+      <text class="s" x="40" y="74">bias ← bias   (a slow random walk: it wanders with temperature and time)</text>
+      <text class="s" x="40" y="94">uncertainty ← grows, for heading and for bias</text>
+      <text x="20" y="126">correct, on a trusted GPS heading</text>
+      <text class="s" x="40" y="150">difference = wrap(GPS − heading) into ±180°;  both states move by the Kalman gain</text>
+      <text x="20" y="180">when stopped</text>
+      <text class="s" x="170" y="180">the true turn rate is zero, so the gyro reading is the bias</text>
+    </g>
+  </svg></div>
+  <div class="cap">The bias is the part that matters. Every GPS correction teaches the filter a little about it, so when GPS goes away the gyro is already corrected for its own error.</div>
+</figure>
+
+<h2>Through a dropout</h2>
+<figure class="figure">
+  <div class="fxwrap"><svg class="fx" viewBox="0 0 760 220" role="img" aria-label="Animated compass. With fixed GPS heading the uncertainty wedge is narrow. When GPS heading is lost the needle keeps turning with the gyro while the wedge widens. When heading returns and passes the gates the wedge snaps narrow again.">
+    <g class="hd">
+      <circle cx="140" cy="110" r="88" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5" />
+      {[0, 90, 180, 270].map((a) => <line x1="140" y1="26" x2="140" y2="36" stroke="var(--muted)" stroke-width="2" transform={`rotate(${a} 140 110)`} />)}
+      <text class="s" x="140" y="16" text-anchor="middle">N</text><text class="s" x="240" y="114" text-anchor="middle">E</text>
+      <text class="s" x="140" y="212" text-anchor="middle">S</text><text class="s" x="40" y="114" text-anchor="middle">W</text>
+      <g class="turn">
+        <line class="edge eL" x1="140" y1="110" x2="140" y2="30" />
+        <line class="edge eR" x1="140" y1="110" x2="140" y2="30" />
+        <line class="needle" x1="140" y1="110" x2="140" y2="34" />
+        <circle cx="140" cy="34" r="4" fill="var(--accent)" />
+      </g>
+      <circle cx="140" cy="110" r="5" fill="var(--ink)" />
+      {states.map((st, i) => (
+        <g>
+          <rect class="step" x="300" y={22 + i * 64} width="440" height="52" rx="8" />
+          <rect class={`hl h${i}`} x="300" y={22 + i * 64} width="440" height="52" rx="8" />
+          <text x="320" y={44 + i * 64}>{st.t}</text>
+          <text class="s" x="320" y={63 + i * 64}>{st.s}</text>
+        </g>
+      ))}
+    </g>
+  </svg></div>
+  <div class="cap">The needle keeps following the vehicle's turns on the gyro alone. The wedge shows the filter's uncertainty: tight while GPS heading keeps arriving, widening while it is gone, and snapping back once a heading passes the gates.</div>
+</figure>
+
+<figure class="chart">
+  <h4>Heading error through a two-minute GPS heading dropout</h4>
+  <div class="sub">Simulated illustration (degrees against the true heading). Shaded: no GPS heading. Raw GPS readings stop entirely; the filter keeps going while its uncertainty band widens.</div>
+  <div class="legend mono"><span><i style="background:var(--c-before)"></i>raw GPS heading</span><span><i style="background:var(--c-after)"></i>filter output, with ±1σ band</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Raw GPS heading dots sit near zero with two outliers and are absent during the dropout; the filter output stays near zero, drifts slightly during the dropout with a widening band, then snaps back when GPS heading returns">
+    <rect x={X1(D0)} y={T} width={X1(D1) - X1(D0)} height={H - T - B} fill="var(--warn)" opacity="0.07" />
+    <text x={(X1(D0) + X1(D1)) / 2} y={T + 12} text-anchor="middle">GPS heading lost</text>
+    {[-6, -3, 0, 3, 6].map((v) => <g><line x1={L} x2={W - R} y1={Y1(v)} y2={Y1(v)} stroke="var(--grid)" /><text x={L - 8} y={Y1(v) + 4} text-anchor="end">{v}°</text></g>)}
+    {[0, 60, 120, 180, 240].map((t) => <text x={X1(t)} y={H - 8} text-anchor="middle">{t}s</text>)}
+    <path d={band} fill="var(--c-after)" opacity="0.16" />
+    <path d={path1(err)} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    {gps.map(([t, v]) => <circle cx={X1(t)} cy={Y1(v)} r="2.6" fill="var(--c-before)" />)}
+    {Object.entries(OUTLIERS).map(([t, v]) => <g><text x={X1(+t)} y={Y1(v) + 4} text-anchor="middle" style="fill:var(--c-before);font-size:13px">✕</text><text x={X1(+t) + (+t > 200 ? -10 : 10)} y={Y1(v) + 4} text-anchor={+t > 200 ? 'end' : 'start'}>rejected</text></g>)}
+    {ts.filter((t) => t % 4 === 0).map((t) => <rect class="hit" x={X1(t) - 5} y={T} width="10" height={H - T - B} data-tip={`${t}s · filter ${err[t].toFixed(2)}° ± ${sig[t].toFixed(2)}°${t >= D0 && t <= D1 ? ' · no GPS heading' : ''}`} />)}
+  </svg>
+</figure>
+
+<h2>Why estimate the bias</h2>
+<p>A gyro's zero point is never exactly zero, and integrating a small constant error gives a heading error that grows every second. Subtract a well-estimated bias and the same gyro holds heading for minutes:</p>
+<figure class="chart">
+  <h4>Heading error with no GPS heading, gyro only</h4>
+  <div class="sub">Simulated illustration (degrees). The shapes are the point: an uncorrected bias grows without limit; a learned bias leaves only a small residual. On the vehicle, the learned bias carries heading for about two minutes.</div>
+  <div class="legend mono"><span><i style="background:var(--c-before)"></i>gyro, bias ignored</span><span><i style="background:var(--c-after)"></i>gyro minus learned bias</span></div>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Error with the bias ignored climbs steadily to about 14 degrees in two minutes; with the learned bias subtracted it stays close to one degree">
+    {[0, 4, 8, 12, 16].map((v) => <g><line x1={L} x2={W - R} y1={Y2(v)} y2={Y2(v)} stroke="var(--grid)" /><text x={L - 8} y={Y2(v) + 4} text-anchor="end">{v}°</text></g>)}
+    {[0, 30, 60, 90, 120].map((t) => <text x={X2(t)} y={H - 8} text-anchor="middle">{t}s</text>)}
+    <path d={path2(raw)} fill="none" stroke="var(--c-before)" stroke-width="2" stroke-linejoin="round" />
+    <path d={path2(est)} fill="none" stroke="var(--c-after)" stroke-width="2" stroke-linejoin="round" />
+    {t2.filter((t) => t % 3 === 0).map((t) => <rect class="hit" x={X2(t) - 6} y={T} width="12" height={H - T - B} data-tip={`${t}s · bias ignored ${raw[t].toFixed(1)}° · bias learned ${est[t].toFixed(1)}°`} />)}
+  </svg>
+</figure>
+<p>This is also where the <a href="../ekf-fusion/">~2 minute GPS outage figure</a> comes from: the heading stays usable that long, and the filter's reported uncertainty grows all the while, so the EKF and the diagnostics know it is dead-reckoning rather than measuring.</p>
+
+<h2>Earning a correction</h2>
+<p>A GPS heading is only applied when it passes all four gates. <a href="../../../findings/trust-gps-heading/">Why each one matters →</a></p>
+<div class="why">
+  <div><b>Carrier solution fixed</b><span>Proof that the rear antenna is receiving the front antenna's corrections. Without a fixed solution the heading is an estimate, not a measurement.</span></div>
+  <div><b>Receiver says sub-degree</b><span>The receiver reports its own heading accuracy. If it isn't sure, the filter waits.</span></div>
+  <div><b>Antennas the right distance apart</b><span>The solved distance between the antennas must match how far apart they are mounted. A wrong length means a wrong solution, however confident it looks.</span></div>
+  <div><b>Agrees with the gyro</b><span>A reading far outside the filter's own uncertainty is rejected. After several rejections in a row it re-anchors, so a filter that has drifted can't refuse the truth forever.</span></div>
+</div>
+
+<h2>Standing still is a measurement</h2>
+<p>When the wheels and the GPS Doppler speed both say the vehicle is stopped, the true turn rate is zero, so whatever the gyro reads is its bias. The filter uses every stop as a free calibration: parked before a mission, waiting at a junction, paused for an obstacle. It needs <strong>both</strong> to agree, because one sensor saying "stopped" isn't proof.</p>
+<p>The bias isn't fixed either. It wanders with temperature and time, so the filter models it as a slow random walk and keeps learning instead of calibrating once at power-up.</p>
+
+<h2>Getting the frames right</h2>
+<figure class="figure">
+  <div class="fxwrap"><svg class="fx" viewBox="0 0 760 196" role="img" aria-label="Top view: base antenna at the front, rover at the rear, so the measured vector points backwards and needs 180 degrees added. The receiver measures heading clockwise from north; ROS uses yaw counter-clockwise from east.">
+    <g class="dg">
+      <rect x="60" y="50" width="90" height="120" rx="12" fill="var(--panel)" stroke="var(--accent)" stroke-width="2" />
+      <circle cx="105" cy="70" r="8" fill="var(--accent2)" /><text class="s" x="160" y="74">base (front)</text>
+      <circle cx="105" cy="150" r="8" fill="var(--warn)" /><text class="s" x="160" y="154">rover (rear)</text>
+      <path d="M105,80 V136" stroke="var(--muted)" stroke-width="2" marker-end="url(#hfa)" />
+      <path d="M36,166 V58" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#hfb)" /><text class="s" x="36" y="36" text-anchor="middle">forward</text>
+      <defs>
+        <marker id="hfa" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)" /></marker>
+        <marker id="hfb" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)" /></marker>
+      </defs>
+      <text x="330" y="44">1. antenna order</text>
+      <text class="s" x="350" y="64">the measured vector points backwards: add 180°</text>
+      <text x="330" y="98">2. compass vs ROS convention</text>
+      <text class="s" x="350" y="118">receiver: clockwise from north</text>
+      <text class="s" x="350" y="134">ROS: counter-clockwise from east</text>
+      <text class="s" x="350" y="150">yaw = 90° − (heading + 180°)</text>
+      <text x="330" y="180">3. wrap every angle difference into ±180°</text>
+    </g>
+  </svg></div>
+  <div class="cap">Each of these can turn a correct measurement into a heading that is off by 90° or 180°, or that jumps when it crosses north. Getting all three right once, in one place, is what makes the rest trustworthy.</div>
+</figure>
+
+<h2>What it hands the EKF</h2>
+<ul>
+<li><strong>Heading at gyro rate</strong>, with an uncertainty that grows during dropouts and shrinks on each accepted correction.</li>
+<li><strong>A valid flag</strong>, so nothing downstream mistakes "not initialised yet" for "facing east".</li>
+<li><strong>Its own IMU.</strong> The camera's IMU already feeds the local filter and the wheel slip check; this filter uses a second one, so the EKF never counts the same gyro twice. <a href="../ekf-fusion/">How the sources are kept independent →</a></li>
+<li><strong>Used outdoors.</strong> The vehicle mostly works outside; in indoor stretches it runs on the visual map or markers instead.</li>
+</ul>
+
+<h2>What I learned</h2>
+<ul>
+<li><strong>Pair a sensor that drifts with one that drops out.</strong> Each fails where the other is strong.</li>
+<li><strong>Estimate the error, not just the value.</strong> The bias state is what makes two minutes on a gyro usable.</li>
+<li><strong>Standing still is data.</strong> Every stop is a free gyro calibration.</li>
+<li><strong>Write the frame down.</strong> Antenna order, sign convention and angle wrapping are each easy to get silently wrong.</li>
+</ul>
+</Detail>

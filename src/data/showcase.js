@@ -83,4 +83,7 @@ export const deepdives = [
   { slug: 'ekf-fusion', parent: 'localization', tag: 'localization · deep dive', title: 'What reaches the EKF',
     summary: 'The gate that decides which sensors the filters may believe, when, and how much, plus tuning the filters so their confidence is honest.',
     metric: 'heading σ 8.5° → 3° · ~2 min GPS outage' },
+  { slug: 'heading-filter', parent: 'localization', tag: 'localization · deep dive', title: 'Heading without a magnetometer',
+    summary: 'A small filter that keeps a dedicated gyro honest with dual-antenna GPS heading, learns its own bias, and holds heading through dropouts.',
+    metric: 'gyro + 2 antennas · ~2 min heading hold' },
 ];

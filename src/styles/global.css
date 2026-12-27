@@ -261,3 +261,21 @@ a.mod .thumb + .wip { top:14px; right:14px; background:var(--panel); }
 .fx[data-mode="gps"] .x.b-gps, .fx[data-mode="tag"] .x.b-tag, .fx[data-mode="map"] .x.b-map, .fx[data-mode="idle"] .x.b-idle { opacity:1; }
 .fxwrap { overflow-x:auto; }
 @media (max-width: 820px) { .fx { min-width:620px; } }
+/* heading-filter compass */
+.hd text { fill:var(--ink); font:13px "JetBrains Mono", Menlo, monospace; }
+.hd .s { fill:var(--muted); font-size:11px; }
+.hd .step { fill:var(--bg); stroke:var(--line); stroke-width:1.5; }
+.hd .hl { fill:none; stroke:var(--accent); stroke-width:2.5; opacity:0; }
+.hd .h0 { animation: hdh0 12s infinite; } .hd .h1 { animation: hdh1 12s infinite; stroke:var(--warn); } .hd .h2 { animation: hdh2 12s infinite; }
+@keyframes hdh0 { 0%,29% { opacity:1 } 30%,84% { opacity:0 } 85%,100% { opacity:1 } }
+@keyframes hdh1 { 0%,29% { opacity:0 } 30%,71% { opacity:1 } 72%,100% { opacity:0 } }
+@keyframes hdh2 { 0%,71% { opacity:0 } 72%,84% { opacity:1 } 85%,100% { opacity:0 } }
+.hd .needle { stroke:var(--accent); stroke-width:3; stroke-linecap:round; }
+.hd .edge { stroke:var(--accent2); stroke-width:1.5; stroke-dasharray:4 4; }
+.hd .turn, .hd .edge { transform-box:view-box; transform-origin:140px 110px; }
+.hd .turn { animation: hdturn 12s ease-in-out infinite; }
+@keyframes hdturn { 0% { transform:rotate(-20deg) } 50% { transform:rotate(55deg) } 100% { transform:rotate(-20deg) } }
+.hd .eL { animation: hdl 12s infinite; } .hd .eR { animation: hdr 12s infinite; }
+@keyframes hdl { 0%,30% { transform:rotate(-4deg) } 71% { transform:rotate(-24deg) } 74%,100% { transform:rotate(-4deg) } }
+@keyframes hdr { 0%,30% { transform:rotate(4deg) } 71% { transform:rotate(24deg) } 74%,100% { transform:rotate(4deg) } }
+@media (prefers-reduced-motion: reduce) { .hd * { animation:none !important; } .hd .h0 { opacity:1; } .hd .eL { transform:rotate(-4deg); } .hd .eR { transform:rotate(4deg); } }

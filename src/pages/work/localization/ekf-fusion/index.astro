@@ -123,7 +123,7 @@ const datum = [
 <h2>Never the same sensor twice</h2>
 <p>A filter assumes its inputs are independent. Feed it one sensor through two paths and it double-counts that sensor and becomes overconfident. Every source here is independent by design:</p>
 <div class="why">
-  <div><b>Two IMUs, two jobs</b><span>The camera's IMU checks the wheels for slip and feeds the local turn rate. A separate IMU drives the GPS-aided heading. The heading filter never repeats the camera IMU.</span></div>
+  <div><b>Two IMUs, two jobs</b><span>The camera's IMU checks the wheels for slip and feeds the local turn rate. A separate IMU drives the GPS-aided heading. The heading filter never repeats the camera IMU. <a href="../heading-filter/">The heading filter →</a></span></div>
   <div><b>Pure visual odometry</b><span>The camera's internal IMU fusion is switched off, so its motion estimate doesn't secretly contain the same IMU the filter already has.</span></div>
   <div><b>Wheels give speed, not turn</b><span>Wheel-derived turn rate is unreliable because tyres scrub sideways in turns. The filters take only forward speed from the wheels; turn comes from better sensors.</span></div>
   <div><b>Prediction can't outrun the vehicle</b><span>The motion model uses the final, safety-checked drive command and the vehicle's acceleration limits. If the collision layer stops the vehicle, the filter doesn't predict motion.</span></div>
